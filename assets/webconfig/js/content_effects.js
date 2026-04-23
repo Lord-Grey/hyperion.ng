@@ -131,7 +131,6 @@ $(document).ready(function () {
     ].sort((a, b) => a.localeCompare(b));
 
     globalThis.schema['effects'].properties.configuredEffects.properties.effects.items.enum = allEffects;
-    globalThis.serverConfig.effects.configuredEffects.effects = allEffects;
 
     if (EFFECTENGINE_ENABLED && storedAccess != 'default') {
       if (editors["effects"]) {
