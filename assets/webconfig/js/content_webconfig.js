@@ -20,15 +20,13 @@ $(document).ready(function () {
   function setupWebConfigEditor() {
     createEditor(editors, 'webConfig', 'webConfig', '', {
       bindDefaultChange: true,
-      bindSubmit: false,
-      submitButtonId: 'btn_submit_container'
-    });
-
-    $('#btn_submit_container').off().on('click', function () {
-      const val = editors["webConfig"].getValue();
-      globalThis.fastReconnect = true;
-      globalThis.jsonPort = val.webConfig.port;
-      requestWriteConfig(val);
+      bindSubmit: true,
+      onSubmit: function () {
+        const val = editors["webConfig"].getValue();
+        globalThis.fastReconnect = true;
+        globalThis.jsonPort = val.webConfig.port;
+        requestWriteConfig(val);
+      }
     });
   }
 
