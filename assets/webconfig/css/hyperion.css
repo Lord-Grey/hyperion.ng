@@ -93,14 +93,6 @@ body {
   transform: rotate(0);
 }
 
-/*editor changes*/
-/* [id^=editor_container] h3{margin-top:10px;}
-[id^=editor_container] .card{margin-bottom:9px;border:none;background-color:white;box-shadow:none;}
-[id^=editor_container] label{padding-left:0px !important; padding-right:0px !important;}
-.ltd{width:auto;text-align:left;white-space:nowrap;vertical-align:middle !important;padding:6px !important;}
-.itd{width:100%;padding:6px !important;}
-table.input-group{width:100%}
-@media (max-width: 767px) {.ltd{white-space:normal;}} */
 
 /*icon spacing*/
 .fa-fw,
@@ -188,9 +180,32 @@ table.first_cell_borderless td:first-child {
 
 /*Cards (Bootstrap 5)*/
 
-.card-header{font-size:18px;}
+.card-header{font-size:1.25rem;}
 .headcollapse{cursor:pointer;}
 .headcollapse a:hover{text-decoration:none;}
+
+/* JSON-Editor object heading size override */
+.je-object__container .h3.card-title.level-2,
+.je-object__container .h3.card-title.level-3 {
+  font-size: 1.25rem;
+}
+.je-object__container .h3.card-title.level-4 {
+  font-size: 1.15rem;
+}
+.je-object__container .h3.card-title.level-5 {
+  font-size: 1.10rem;
+}
+
+/* Add horizontal spacing before action buttons in JSON-Editor headings */
+.je-object__container .h3.card-title > .btn-group {
+  margin-left: 0.6rem;
+}
+
+/* Remove Bootstrap my-3 spacing inside JSON-Editor cards */
+/* .je-object__container .card.card-body {
+  margin: 0 !important;
+} */
+
 
 /*Bootstrap callouts*/
 /* .alert {
@@ -472,6 +487,7 @@ table.first_cell_borderless td:first-child {
   border-style: none;
   padding-left: 0;
 }
+
 
 /*general instance management button*/
 [id^=instdel_],
