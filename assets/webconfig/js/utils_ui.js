@@ -659,7 +659,7 @@ function hexToRgb(hex) {
   @param addhtml   Add custom html to the notification end
  */
 function showNotification(type, message, title = "", addhtml = "") {
-  if (title == "") {
+  if (title === "") {
     switch (type) {
       case "info":
         title = $.i18n('infoDialog_general_info_title');
@@ -676,33 +676,49 @@ function showNotification(type, message, title = "", addhtml = "") {
     }
   }
 
-  $.notify({
-    // options
-    title: title,
-    message: message
-  }, {
-    // settings
-    type: type,
-    animate: {
-      enter: 'animate__animated animate__fadeInDown',
-      exit: 'animate__animated animate__fadeOutUp'
-    },
-    placement: {
-      align: 'center'
-    },
-    mouse_over: 'pause',
-    template: '<div data-notify="container" class="bg-w col-md-6 alert alert-{0}" role="alert">' +
-      '<button type="button" aria-hidden="true" class="btn-close" data-notify="dismiss"></button>' +
-      '<span data-notify="icon"></span> ' +
-      '<h4 data-notify="title">{1}</h4> ' +
-      '<span data-notify="message">{2}</span>' +
-      addhtml +
-      '<div class="progress" data-notify="progressbar">' +
-      '<div class="progress-bar progress-bar-{0}" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width: 0%;"></div>' +
-      '</div>' +
-      '<a href="{3}" target="{4}" data-notify="url"></a>' +
-      '</div>'
+  let container = document.getElementById('toast-notification-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toast-notification-container';
+    container.className = 'toast-container position-fixed top-0 start-50 translate-middle-x p-3';
+    container.style.zIndex = '1090';
+    document.body.appendChild(container);
+  }
+
+  const typeIcons = {
+    info: 'fa-info-circle',
+    success: 'fa-check-circle',
+    warning: 'fa-exclamation-triangle',
+    danger: 'fa-exclamation-circle'
+  };
+  const iconClass = typeIcons[type] || typeIcons.info;
+
+  const toastEl = document.createElement('div');
+  toastEl.className = `toast bg-${type}-subtle text-${type}-emphasis border border-${type}-subtle mb-2`;
+  toastEl.setAttribute('role', 'alert');
+  toastEl.setAttribute('aria-live', 'assertive');
+  toastEl.setAttribute('aria-atomic', 'true');
+
+  toastEl.innerHTML = `
+    <div class="toast-header bg-${type}-subtle text-${type}-emphasis border-bottom border-${type}-subtle">
+      <i class="fa ${iconClass} me-2" aria-hidden="true"></i>
+      <strong class="me-auto">${title}</strong>
+      <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+    <div class="toast-body">
+      <div>${message}</div>
+      ${addhtml}
+    </div>
+  `;
+
+  container.appendChild(toastEl);
+
+  const toast = new bootstrap.Toast(toastEl, { autohide: true, delay: 5000 });
+  toastEl.addEventListener('hidden.bs.toast', () => {
+    toast.dispose();
+    toastEl.remove();
   });
+  toast.show();
 }
 
 function applyTableColumnWidths(table, columnWidths = []) {
@@ -1163,8 +1179,8 @@ function createSection(id, titleKey, schemaProps, icon, introTitleKey, helpPanel
     sectionContainer.append(createHelpTable(schemaProps, $.i18n(titleKey), resolvedHelpPanelId, containerClass));
   }
 
-  if (globalThis.showOptHelp) {
-    createHint("intro", $.i18n(introTitleKey), bodyContainerId);
+  if (globalThis.showOptHelp && introTitleKey) {
+      createHint("intro", $.i18n(introTitleKey), bodyContainerId);
   }
 
   $(`#${bodyContainerId}`).append(`<div id="${editorContainerId}"></div>`);
