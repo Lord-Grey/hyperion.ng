@@ -468,16 +468,6 @@ function requestLedColorsStop(instanceId = globalThis.currentHyperionInstance) {
   sendToHyperion("ledcolors", "ledstream-stop", {}, instanceId);
 }
 
-function requestLedImageStart(instanceId = globalThis.currentHyperionInstance) {
-  globalThis.imageStreamActive = true;
-  sendToHyperion("ledcolors", "imagestream-start", {}, instanceId);
-}
-
-function requestLedImageStop(instanceId = globalThis.currentHyperionInstance) {
-  globalThis.imageStreamActive = false;
-  sendToHyperion("ledcolors", "imagestream-stop", {}, instanceId);
-}
-
 function requestPriorityClear(priority, instanceIds = [globalThis.currentHyperionInstance]) {
   if (typeof priority !== 'number')
     priority = INPUT.FG_PRIORITY;

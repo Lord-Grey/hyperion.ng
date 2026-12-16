@@ -1,34 +1,281 @@
+import { imageStream } from "./imageStream.js"; // adjust path to your project
 
 const ledPreview = (() => {
 
-  let configPanelType = "text";
+  const STREAM_ID = "ledPreview";
+  const RESIZE_DEBOUNCE_MS = 150;
 
-  let imageCanvasNodeCtx;
+  let configPanelType = "JSON";
+  let imageCanvasNodeCtx = null;
 
-  let toggleKeystoneCorrectionArea = false;
-  let topLeftPoint = null;
-  let topRightPoint = null;
-  let bottomRightPoint = null;
-  let bottomLeftPoint = null;
-  let topLeft2topRight = null;
-  let topRight2bottomRight = null;
-  let bottomRight2bottomLeft = null;
-  let bottomLeft2topLeft = null;
+  let isShowLEDNumbers = false;
+  let isShowLivePreview = false;
+  let isShowKeystoneCorrectionArea = false;
 
-  function createLedPreview(leds, configPanel) {
+  let resizeTimer = null;
+
+  // ---------------------------------------------------------------------------
+  // Keystone state
+  //
+  // The preview does NOT know about the json-editor. It
+  //   - receives the current corner positions (percent) via createLedPreview(..., { keystonePoints })
+  //   - reports user drags via the handler set with setKeystoneChangeHandler()
+  // The editor value stays the single source of truth.
+  // ---------------------------------------------------------------------------
+
+  const KEYSTONE_CORNERS = [
+    { key: 'tl', id: 'top_left_point',     h: 'ptlh', v: 'ptlv', right: false, bottom: false, cursor: 'cursor_nwse' },
+    { key: 'tr', id: 'top_right_point',    h: 'ptrh', v: 'ptrv', right: true,  bottom: false, cursor: 'cursor_nesw' },
+    { key: 'br', id: 'bottom_right_point', h: 'pbrh', v: 'pbrv', right: true,  bottom: true,  cursor: 'cursor_nwse' },
+    { key: 'bl', id: 'bottom_left_point',  h: 'pblh', v: 'pblv', right: false, bottom: true,  cursor: 'cursor_nesw' }
+  ];
+
+  const keystone = {
+    points: null,        // { ptlh, ptlv, ptrh, ptrv, pbrh, pbrv, pblh, pblv } in percent
+    handler: null,       // (cornerKey, {h, v}, {final}) => void
+    built: null,         // { width, height } of the currently built area, or null
+    corners: {},         // key -> { el, draggable, ax, ay }
+    lines: [],           // LeaderLine instances
+    draggingKey: null,   // corner currently dragged by the user
+    pending: null,       // coalesced change waiting for the next frame
+    raf: null
+  };
+
+  // ---------------------------------------------------------------------------
+  // Canvas / live preview helpers
+  // ---------------------------------------------------------------------------
+
+  function clearCanvas() {
+    if (!imageCanvasNodeCtx) return;
+    const { width, height } = imageCanvasNodeCtx.canvas;
+    imageCanvasNodeCtx.clearRect(0, 0, width, height);
+  }
+
+  // Called by imageStream for every incoming frame
+  function onFrame(imageData) {
+    if (!isShowLivePreview || !imageCanvasNodeCtx) return;
+
+    const image = new Image();
+    image.onload = function () {
+      if (!isShowLivePreview || !imageCanvasNodeCtx) return;
+      imageCanvasNodeCtx.drawImage(
+        image, 0, 0,
+        imageCanvasNodeCtx.canvas.width,
+        imageCanvasNodeCtx.canvas.height
+      );
+    };
+    image.src = imageData;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Keystone helpers
+  // ---------------------------------------------------------------------------
+
+  function clampPercent(value) {
+    return Math.min(Math.max(Math.round(value), 0), 100);
+  }
+
+  function destroyKeystoneArea() {
+    cancelAnimationFrame(keystone.raf);
+    keystone.raf = null;
+    keystone.pending = null;
+    keystone.draggingKey = null;
+
+    keystone.lines.forEach((line) => line.remove());
+    keystone.lines = [];
+
+    Object.values(keystone.corners).forEach((c) => c.draggable?.remove());
+    keystone.corners = {};
+    keystone.built = null;
+  }
+
+  // Coalesce drag moves to one notification per animation frame
+  function scheduleKeystoneEmit(cornerKey, h, v) {
+    const corner = KEYSTONE_CORNERS.find((c) => c.key === cornerKey);
+
+    // Optimistic local update so a re-position never jumps back to stale values
+    if (keystone.points) {
+      keystone.points = { ...keystone.points, [corner.h]: h, [corner.v]: v };
+    }
+
+    keystone.pending = { cornerKey, h, v };
+    if (keystone.raf) return;
+    keystone.raf = requestAnimationFrame(() => {
+      keystone.raf = null;
+      flushKeystoneEmit(false);
+    });
+  }
+
+  function flushKeystoneEmit(final) {
+    const p = keystone.pending;
+    keystone.pending = null;
+    if (p && keystone.handler) {
+      keystone.handler(p.cornerKey, { h: p.h, v: p.v }, { final });
+    } else if (final && keystone.handler && keystone.draggingKey) {
+      // Drag ended without further movement: still tell the owner it is over
+      const c = KEYSTONE_CORNERS.find((k) => k.key === keystone.draggingKey);
+      keystone.handler(c.key, { h: keystone.points?.[c.h], v: keystone.points?.[c.v] }, { final: true });
+    }
+  }
+
+  // Place all (non-dragged) handles from keystone.points and refresh the lines
+  function positionKeystonePoints() {
+    if (!keystone.built || !keystone.points) return;
+
+    const area = $('#keystone_correction_area');
+    const offset = area.offset();
+    const maxWidth = keystone.built.width;
+    const maxHeight = keystone.built.height;
+
+    KEYSTONE_CORNERS.forEach((c) => {
+      if (c.key === keystone.draggingKey) return; // never fight the user's drag
+      const entry = keystone.corners[c.key];
+      if (!entry) return;
+      entry.draggable.left = offset.left + maxWidth / 100 * keystone.points[c.h] - entry.ax;
+      entry.draggable.top = offset.top + maxHeight / 100 * keystone.points[c.v] - entry.ay;
+    });
+
+    keystone.lines.forEach((line) => line.position());
+  }
+
+  function buildKeystoneArea(canvasWidth, canvasHeight) {
+    destroyKeystoneArea();
+
+    const area = $('#keystone_correction_area');
+
+    // Corner size (min/max: 10px/18px)
+    const size = Math.min(Math.max(canvasWidth / 100 * 2, 10), 18);
+    const cornerSize = "width:" + size + "px; height:" + size + "px;";
+
+    area.html(KEYSTONE_CORNERS.map((c) =>
+      '<div id="' + c.id + '" class="keystone_correction_corners ' + c.cursor + '" style="' + cornerSize + '"></div>'
+    ).join('')).css({ "width": canvasWidth, "height": canvasHeight });
+
+    const maxWidth = area.innerWidth();
+    const maxHeight = area.innerHeight();
+    const offset = area.offset();
+
+    // Deactivate build-in cursor
+    PlainDraggable.draggableCursor = false;
+    PlainDraggable.draggingCursor = false;
+
+    KEYSTONE_CORNERS.forEach((c) => {
+      const el = document.getElementById(c.id);
+      const ow = $(el).outerWidth();
+      const oh = $(el).outerHeight();
+
+      // Point of the handle that represents the corner value:
+      // left/top handles use size/2 from the left/top edge, right/bottom handles size/2 from the right/bottom edge
+      const ax = c.right ? ow - size / 2 : size / 2;
+      const ay = c.bottom ? oh - size / 2 : size / 2;
+
+      const draggable = new PlainDraggable(el, {
+        containment: {
+          left: Number.parseInt(offset.left - ax),
+          top: Number.parseInt(offset.top - ay),
+          width: Number.parseInt(maxWidth + ow),
+          height: Number.parseInt(maxHeight + oh)
+        },
+        onDragStart: function () {
+          keystone.draggingKey = c.key;
+        },
+        onMove: function (newPosition) {
+          // Ignore moves caused by programmatic positioning
+          if (keystone.draggingKey !== c.key) return;
+
+          const currentOffset = $('#keystone_correction_area').offset();
+          const h = clampPercent((newPosition.left - currentOffset.left + ax) / maxWidth * 100);
+          const v = clampPercent((newPosition.top - currentOffset.top + ay) / maxHeight * 100);
+
+          keystone.lines.forEach((line) => line.position());
+          scheduleKeystoneEmit(c.key, h, v);
+        },
+        onDragEnd: function () {
+          cancelAnimationFrame(keystone.raf);
+          keystone.raf = null;
+          flushKeystoneEmit(true);
+
+          // Release the drag after the owner has had the chance to clamp/apply the value,
+          // then re-position everything from the (possibly corrected) values.
+          setTimeout(() => {
+            keystone.draggingKey = null;
+            positionKeystonePoints();
+          }, 0);
+        }
+      });
+
+      keystone.corners[c.key] = { el, draggable, ax, ay };
+    });
+
+    keystone.built = { width: canvasWidth, height: canvasHeight };
+
+    // Lines between consecutive corners (tl -> tr -> br -> bl -> tl)
+    const lineColor = $(".keystone_correction_corners").css("border-color");
+    keystone.lines = KEYSTONE_CORNERS.map((c, i) => {
+      const next = KEYSTONE_CORNERS[(i + 1) % KEYSTONE_CORNERS.length];
+      return new LeaderLine(
+        LeaderLine.pointAnchor(keystone.corners[c.key].el, { x: '50%', y: '50%' }),
+        LeaderLine.pointAnchor(keystone.corners[next.key].el, { x: '50%', y: '50%' }),
+        { path: 'straight', size: 1, color: lineColor, endPlug: 'behind' }
+      );
+    });
+
+    positionKeystonePoints();
+  }
+
+  function updateKeystoneCorrectionArea(canvasWidth, canvasHeight) {
+
+    if (configPanelType == "classic" && isShowKeystoneCorrectionArea && keystone.points) {
+      const preview = $('#leds_preview');
+      const width = canvasWidth ?? preview.innerWidth();
+      const height = canvasHeight ?? preview.innerHeight();
+      if (!width || !height) {
+        return;
+      }
+
+      const sizeChanged = !keystone.built
+        || keystone.built.width !== width
+        || keystone.built.height !== height;
+
+      if (sizeChanged) {
+        // First display or the preview was resized: (re)build
+        buildKeystoneArea(width, height);
+      } else {
+        // Same geometry: keep the draggables alive (safe during a drag), only sync positions
+        positionKeystonePoints();
+      }
+    } else {
+      destroyKeystoneArea();
+      $('#keystone_correction_area').html("").css({ "width": 0, "height": 0 });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Main preview creation
+  // ---------------------------------------------------------------------------
+
+  /**
+   * @param {Array} leds
+   * @param {string} configPanel  "classic" | "JSON" | "matrix"
+   * @param {{keystonePoints?: object}} [options]
+   *        keystonePoints: { ptlh, ptlv, ptrh, ptrv, pbrh, pbrv, pblh, pblv } in percent (0..100)
+   */
+  function createLedPreview(leds, configPanel, options) {
 
     if (configPanel) {
       configPanelType = configPanel;
     }
 
-    console.log("createLedPreview - configPanelType: ", configPanelType);
+    if (options?.keystonePoints) {
+      keystone.points = { ...options.keystonePoints };
+    }
 
     if (configPanelType == "classic") {
       $('#previewcreator').html($.i18n('conf_leds_layout_preview_originCL'));
       $('#leds_preview').css("padding-top", "56.25%");
     }
-    else if (configPanelType == "text") {
-      $('#previewcreator').html($.i18n('conf_leds_layout_preview_originTEXT'));
+    else if (configPanelType == "JSON") {
+      $('#previewcreator').html($.i18n('conf_leds_layout_preview_originJSON'));
       $('#leds_preview').css("padding-top", "56.25%");
     }
     else if (configPanelType == "matrix") {
@@ -37,15 +284,20 @@ const ledPreview = (() => {
     }
 
     $('#previewledcount').html($.i18n('conf_leds_layout_preview_totalleds', leds.length));
-    $('#previewledpower').html($.i18n('conf_leds_layout_preview_ledpower', ((leds.length * 0.06) * 1.1).toFixed(1)));
 
     $('.st_helper').css("border", "8px solid grey");
 
     const canvas_height = $('#leds_preview').innerHeight();
     const canvas_width = $('#leds_preview').innerWidth();
 
-    imageCanvasNodeCtx = document.getElementById("image_preview").getContext("2d");
+    // Canvas: CSS size AND drawing buffer size (otherwise the 300x150 default gets scaled)
+    const canvasEl = document.getElementById("image_preview");
+    if (canvasEl.width !== canvas_width || canvasEl.height !== canvas_height) {
+      canvasEl.width = canvas_width;   // note: resizing clears the canvas
+      canvasEl.height = canvas_height;
+    }
     $('#image_preview').css({ "width": canvas_width, "height": canvas_height });
+    imageCanvasNodeCtx = canvasEl.getContext("2d");
 
     let leds_html = "";
     for (let idx = leds.length - 1; idx >= 0; idx--) {
@@ -64,269 +316,122 @@ const ledPreview = (() => {
     $('#ledc_1').css({ "background-color": "grey", "z-index": "11" });
     $('#ledc_2').css({ "background-color": "#A9A9A9", "z-index": "10" });
 
-    if ($('#leds_prev_toggle_num').hasClass('btn-success')) {
+    if (isShowLEDNumbers) {
       $('.led_prev_num').css("display", "inline");
     }
 
-    //if (onLedLayoutTab && configPanelType == "classic" && toggleKeystoneCorrectionArea) {
+    updateKeystoneCorrectionArea(canvas_width, canvas_height);
 
-    if (configPanelType == "classic" && toggleKeystoneCorrectionArea) {
-
-      // Calculate corner size (min/max:10px/18px)
-      const size = Math.min(Math.max(canvas_width / 100 * 2, 10), 18);
-      const corner_size = "width:" + size + "px; height:" + size + "px;";
-
-      const corners = '<div id="top_left_point" class="keystone_correction_corners cursor_nwse" style="' + corner_size + '"></div>' +
-        '<div id="top_right_point" class="keystone_correction_corners cursor_nesw" style="' + corner_size + '"></div>' +
-        '<div id="bottom_right_point" class="keystone_correction_corners cursor_nwse" style="' + corner_size + '"></div>' +
-        '<div id="bottom_left_point" class="keystone_correction_corners cursor_nesw" style="' + corner_size + '"></div>';
-      $('#keystone_correction_area').html(corners).css({ "width": canvas_width, "height": canvas_height });
-
-      const top_left_point = document.getElementById('top_left_point'), top_right_point = document.getElementById('top_right_point'), bottom_right_point = document.getElementById('bottom_right_point'), bottom_left_point = document.getElementById('bottom_left_point');
-
-      const maxWidth = $('#keystone_correction_area').innerWidth(), maxHeight = $('#keystone_correction_area').innerHeight();
-
-      // Deactivate build-in cursor
-      PlainDraggable.draggableCursor = false;
-      PlainDraggable.draggingCursor = false;
-
-      // Top Left Point
-      topLeftPoint = new PlainDraggable(top_left_point, {
-        containment: {
-          left: Number.parseInt($('#keystone_correction_area').offset().left - size / 2),
-          top: Number.parseInt($('#keystone_correction_area').offset().top - size / 2),
-          width: Number.parseInt(maxWidth + $('#top_left_point').outerWidth()),
-          height: Number.parseInt(maxHeight + $('#top_left_point').outerHeight()),
-        },
-        onMove: function (newPosition) {
-          const keystone_correction_area_offsets = $('#keystone_correction_area').offset();
-          const left = newPosition.left - keystone_correction_area_offsets.left + size / 2;
-          const top = newPosition.top - keystone_correction_area_offsets.top + size / 2;
-          const ptlh = Math.min(Math.max((((left * 1) / maxWidth).toFixed(2) * 100).toFixed(0), 0), 100);
-          const ptlv = Math.min(Math.max((((top * 1) / maxHeight).toFixed(2) * 100).toFixed(0), 0), 100);
-
-          $('#ip_cl_ptlh').val(ptlh);
-          $('#ip_cl_ptlv').val(ptlv);
-          $("#ip_cl_ptlh, #ip_cl_ptlv").trigger("change");
-        }
-      });
-
-      // Initialize position
-      topLeftPoint.left = $('#keystone_correction_area').offset().left + maxWidth / 100 * $('#ip_cl_ptlh').val() - size / 2;
-      topLeftPoint.top = $('#keystone_correction_area').offset().top + maxHeight / 100 * $('#ip_cl_ptlv').val() - size / 2;
-
-      // Top right point
-      topRightPoint = new PlainDraggable(top_right_point, {
-        containment: {
-          left: Number.parseInt($('#keystone_correction_area').offset().left - $('#top_right_point').outerWidth() + size / 2),
-          top: Number.parseInt($('#keystone_correction_area').offset().top - size / 2),
-          width: Number.parseInt(maxWidth + $('#top_right_point').outerWidth()),
-          height: Number.parseInt(maxHeight + $('#top_right_point').outerHeight())
-        },
-        onMove: function (newPosition) {
-          const keystone_correction_area_offsets = $('#keystone_correction_area').offset();
-          const left = newPosition.left - keystone_correction_area_offsets.left + $('#top_right_point').outerWidth() - size / 2;
-          const top = newPosition.top - keystone_correction_area_offsets.top + size / 2;
-          const ptrh = Math.min(Math.max((((left * 1) / maxWidth).toFixed(2) * 100).toFixed(0), 0), 100);
-          const ptrv = Math.min(Math.max((((top * 1) / maxHeight).toFixed(2) * 100).toFixed(0), 0), 100);
-
-          $('#ip_cl_ptrh').val(ptrh);
-          $('#ip_cl_ptrv').val(ptrv);
-          $("#ip_cl_ptrh, #ip_cl_ptrv").trigger("change");
-        }
-      });
-
-      // Initialize position
-      topRightPoint.left = $('#keystone_correction_area').offset().left + maxWidth / 100 * $('#ip_cl_ptrh').val() - size / 2;
-      topRightPoint.top = $('#keystone_correction_area').offset().top + maxHeight / 100 * $('#ip_cl_ptrv').val() - size / 2;
-
-      // Bottom right point
-      bottomRightPoint = new PlainDraggable(bottom_right_point, {
-        containment: {
-          left: Number.parseInt($('#keystone_correction_area').offset().left - $('#bottom_right_point').outerWidth() + size / 2),
-          top: Number.parseInt($('#keystone_correction_area').offset().top - $('#bottom_right_point').outerHeight() + size / 2),
-          width: Number.parseInt(maxWidth + $('#bottom_right_point').outerWidth()),
-          height: Number.parseInt(maxHeight + $('#bottom_right_point').outerHeight())
-        },
-        onMove: function (newPosition) {
-          const keystone_correction_area_offsets = $('#keystone_correction_area').offset();
-          const left = newPosition.left - keystone_correction_area_offsets.left + $('#bottom_right_point').outerWidth() - size / 2;
-          const top = newPosition.top - keystone_correction_area_offsets.top + $('#bottom_right_point').outerHeight() - size / 2;
-          const pbrh = Math.min(Math.max((((left * 1) / maxWidth).toFixed(2) * 100).toFixed(0), 0), 100);
-          const pbrv = Math.min(Math.max((((top * 1) / maxHeight).toFixed(2) * 100).toFixed(0), 0), 100);
-
-          $('#ip_cl_pbrh').val(pbrh);
-          $('#ip_cl_pbrv').val(pbrv);
-          $("#ip_cl_pbrh, #ip_cl_pbrv").trigger("change");
-        }
-      });
-
-      // Initialize position
-      bottomRightPoint.left = $('#keystone_correction_area').offset().left + maxWidth / 100 * $('#ip_cl_pbrh').val() - size / 2;
-      bottomRightPoint.top = $('#keystone_correction_area').offset().top + maxHeight / 100 * $('#ip_cl_pbrv').val() - size / 2;
-
-      // Bottom left point
-      bottomLeftPoint = new PlainDraggable(bottom_left_point, {
-        containment: {
-          left: Number.parseInt($('#keystone_correction_area').offset().left - size / 2),
-          top: Number.parseInt($('#keystone_correction_area').offset().top - $('#bottom_left_point').outerHeight() + size / 2),
-          width: Number.parseInt(maxWidth + $('#bottom_left_point').outerWidth()),
-          height: Number.parseInt(maxHeight + $('#bottom_left_point').outerHeight())
-        },
-        onMove: function (newPosition) {
-          const keystone_correction_area_offsets = $('#keystone_correction_area').offset();
-          const left = newPosition.left - keystone_correction_area_offsets.left + size / 2;
-          const top = newPosition.top - keystone_correction_area_offsets.top + $('#bottom_left_point').outerHeight() - size / 2;
-          const pblh = Math.min(Math.max((((left * 1) / maxWidth).toFixed(2) * 100).toFixed(0), 0), 100);
-          const pblv = Math.min(Math.max((((top * 1) / maxHeight).toFixed(2) * 100).toFixed(0), 0), 100);
-
-          $('#ip_cl_pblh').val(pblh);
-          $('#ip_cl_pblv').val(pblv);
-          $("#ip_cl_pblh, #ip_cl_pblv").trigger("change");
-        }
-      });
-
-      // Initialize position
-      bottomLeftPoint.left = $('#keystone_correction_area').offset().left + maxWidth / 100 * $('#ip_cl_pblh').val() - size / 2;
-      bottomLeftPoint.top = $('#keystone_correction_area').offset().top + maxHeight / 100 * $('#ip_cl_pblv').val() - size / 2;
-
-      // Remove existing lines
-      if (topLeft2topRight != null) {
-        topLeft2topRight.remove();
-      }
-
-      if (topRight2bottomRight != null) {
-        topRight2bottomRight.remove();
-      }
-
-      if (bottomRight2bottomLeft != null) {
-        bottomRight2bottomLeft.remove();
-      }
-
-      if (bottomLeft2topLeft != null) {
-        bottomLeft2topLeft.remove();
-      }
-
-      // Get border color from keystone correction corners
-      const lineColor = $(".keystone_correction_corners").css("border-color");
-
-      // Add lines
-      topLeft2topRight = new LeaderLine(LeaderLine.pointAnchor(top_left_point, { x: '50%', y: '50%' }), LeaderLine.pointAnchor(top_right_point, { x: '50%', y: '50%' }), { path: 'straight', size: 1, color: lineColor, endPlug: 'behind' });
-      topRight2bottomRight = new LeaderLine(LeaderLine.pointAnchor(top_right_point, { x: '50%', y: '50%' }), LeaderLine.pointAnchor(bottom_right_point, { x: '50%', y: '50%' }), { path: 'straight', size: 1, color: lineColor, endPlug: 'behind' });
-      bottomRight2bottomLeft = new LeaderLine(LeaderLine.pointAnchor(bottom_right_point, { x: '50%', y: '50%' }), LeaderLine.pointAnchor(bottom_left_point, { x: '50%', y: '50%' }), { path: 'straight', size: 1, color: lineColor, endPlug: 'behind' });
-      bottomLeft2topLeft = new LeaderLine(LeaderLine.pointAnchor(bottom_left_point, { x: '50%', y: '50%' }), LeaderLine.pointAnchor(top_left_point, { x: '50%', y: '50%' }), { path: 'straight', size: 1, color: lineColor, endPlug: 'behind' });
-    } else {
-      $('#keystone_correction_area').html("").css({ "width": 0, "height": 0 });
-
-      // Remove existing lines
-      if (topLeft2topRight != null) {
-        topLeft2topRight.remove();
-        topLeft2topRight = null;
-      }
-
-      if (topRight2bottomRight != null) {
-        topRight2bottomRight.remove();
-        topRight2bottomRight = null;
-      }
-
-      if (bottomRight2bottomLeft != null) {
-        bottomRight2bottomLeft.remove();
-        bottomRight2bottomLeft = null;
-      }
-
-      if (bottomLeft2topLeft != null) {
-        bottomLeft2topLeft.remove();
-        bottomLeft2topLeft = null;
-      }
-    }
-
-    // Change on window resize. Is this correct?
+    // Re-create on window resize (debounced). Keystone points are kept in module state.
     $(globalThis).off("resize.createLedPreview");
-    $(globalThis).on("resize.createLedPreview", (function () {
-      console.log("ledPreview -on resize.createLedPreview ");
-      createLedPreview(leds);
-    }));
+    $(globalThis).on("resize.createLedPreview", function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        createLedPreview(leds, configPanelType);
+      }, RESIZE_DEBOUNCE_MS);
+    });
   }
 
-  // toggle keystone correction area
-  $('#leds_prev_toggle_keystone_correction_area').off().on("click", function () {
-    toggleKeystoneCorrectionArea = !toggleKeystoneCorrectionArea
-    toggleClass('#leds_prev_toggle_keystone_correction_area', "btn-success", "btn-danger");
-    globalThis.dispatchEvent(new Event('resize'));
-  });
+  // ---------------------------------------------------------------------------
+  // Fullscreen toggle
+  // ---------------------------------------------------------------------------
 
-  $(globalThis.hyperion).on("cmd-ledcolors-imagestream-update", function (event) {
-    //Only update Image, if LED Layout Tab is visible
-    //if (onLedLayoutTab && globalThis.imageStreamActive) {
+  $(document).off("mousedown.ledPreview", ".fullscreen-btn")
+    .on("mousedown.ledPreview", ".fullscreen-btn", function (e) {
+      e.preventDefault();
+    });
 
-    if (globalThis.imageStreamActive) {
-      setClassByBool('#leds_prev_toggle_live_video', globalThis.imageStreamActive, "btn-danger", "btn-success");
-      const imageData = (event.response.result.image);
+  $(document).off("click.ledPreview", ".fullscreen-btn")
+    .on("click.ledPreview", ".fullscreen-btn", function (e) {
+      e.preventDefault();
+      $(this).children('i')
+        .toggleClass('fa-expand')
+        .toggleClass('fa-compress');
+      $('#layout_type').toggle();
+      $('#layout_preview').toggleClass('col-lg-6 col-lg-12');
+      globalThis.dispatchEvent(new Event('resize'));
+    });
 
-      let image = new Image();
-      image.onload = function () {
-        imageCanvasNodeCtx.drawImage(image, 0, 0, imageCanvasNodeCtx.canvas.width, imageCanvasNodeCtx.canvas.height);
-      };
-      image.src = imageData;
+  // ---------------------------------------------------------------------------
+  // Public toggles
+  // ---------------------------------------------------------------------------
+
+  function showLedsPreview(show) {
+    isShowLEDNumbers = show;
+    $('.led_prev_num').css("display", isShowLEDNumbers ? "inline" : "none");
+  }
+
+  function showLivePreview(show) {
+    isShowLivePreview = show;
+    if (show) {
+      imageStream.subscribe(STREAM_ID, onFrame);
+    } else {
+      imageStream.unsubscribe(STREAM_ID);
+      clearCanvas();
     }
-  });
+  }
 
-  // toggle fullscreen button in led preview
-  $(".fullscreen-btn").mousedown(function (e) {
-    e.preventDefault();
-  });
+  function showKeystoneCorrectionArea(show) {
+    isShowKeystoneCorrectionArea = show;
+    updateKeystoneCorrectionArea();
+  }
 
-  $(".fullscreen-btn").click(function (e) {
-    e.preventDefault();
-    $(this).children('i')
-      .toggleClass('fa-expand')
-      .toggleClass('fa-compress');
-    $('#layout_type').toggle();
-    $('#layout_preview').toggleClass('col-lg-6 col-lg-12');
-    globalThis.dispatchEvent(new Event('resize'));
-  });
+  // handler(cornerKey, { h, v }, { final }) with cornerKey in 'tl' | 'tr' | 'br' | 'bl'
+  // h / v are integer percent values; final is true for the last call of a drag.
+  function setKeystoneChangeHandler(handler) {
+    keystone.handler = typeof handler === "function" ? handler : null;
+  }
 
-  // toggle led numbers
-  $('#leds_prev_toggle_num').off().on("click", function () {
-    $('.led_prev_num').toggle();
-    toggleClass('#leds_prev_toggle_num', "btn-danger", "btn-success");
-  });
+  function showCheckList() {
+    const checklist = `
+<ol class="list-group list-group-flush list-group-numbered text-start">
+  <li class="list-group-item">${$.i18n('conf_leds_layout_checkp2')}</li>
+  <li class="list-group-item">${$.i18n('conf_leds_layout_checkp1')}</li>
+  <li class="list-group-item">${$.i18n('conf_leds_layout_checkp3')}</li>
+  <li class="list-group-item">${$.i18n('conf_leds_layout_checkp4')}</li>
+</ol>
+`;
+    showInfoDialog('checklist', "", checklist);
+  }
 
-  // toggle live video
-  $('#leds_prev_toggle_live_video').off().on("click", function () {
-    setClassByBool('#leds_prev_toggle_live_video', globalThis.imageStreamActive, "btn-success", "btn-danger");
+  // Call when leaving the LED layout page so nothing is left running
+  function destroy() {
+    clearTimeout(resizeTimer);
+    resizeTimer = null;
+    $(globalThis).off("resize.createLedPreview");
 
-    //if (onLedLayoutTab && globalThis.imageStreamActive) {
-    if (globalThis.imageStreamActive) {
-      imageCanvasNodeCtx.clear();
-      if (!$('#leds_toggle_live_video').hasClass("btn-success")) {
-        requestLedImageStop();
-      }
-    }
-    else {
-      requestLedImageStart();
-    }
-  });
+    isShowLivePreview = false;
+    imageStream.unsubscribe(STREAM_ID);
+    clearCanvas();
 
-  // open checklist
-  $('#leds_prev_checklist').off().on("click", function () {
-    const liList = [$.i18n('conf_leds_layout_checkp1'), $.i18n('conf_leds_layout_checkp3'), $.i18n('conf_leds_layout_checkp2'), $.i18n('conf_leds_layout_checkp4')];
-    let ul = document.createElement("ul");
-    ul.className = "checklist"
-
-    for (let item of liList) {
-      let li = document.createElement("li");
-      li.innerHTML = item;
-      ul.appendChild(li);
-    }
-
-    showInfoDialog('checklist', "", ul);
-  });
+    isShowKeystoneCorrectionArea = false;
+    destroyKeystoneArea();
+  }
 
   return {
-
-    createLedPreview: function (leds, type) {
-      createLedPreview(leds, type);
+    createLedPreview: function (leds, type, options) {
+      createLedPreview(leds, type, options);
+    },
+    showLedsPreview: function (show) {
+      showLedsPreview(show);
+    },
+    showLivePreview: function (show) {
+      showLivePreview(show);
+    },
+    showKeystoneCorrectionArea: function (show) {
+      showKeystoneCorrectionArea(show);
+    },
+    setKeystoneChangeHandler: function (handler) {
+      setKeystoneChangeHandler(handler);
+    },
+    isKeystoneDragging: function () {
+      return keystone.draggingKey !== null;
+    },
+    showCheckList: function () {
+      showCheckList();
+    },
+    destroy: function () {
+      destroy();
     }
   };
 

@@ -2,12 +2,29 @@ import { ledLayout } from './content_leds_layout.js';
 import { ledPreview } from './ledPreview.js';
 
 let onLedLayoutTab = false;
-let nonBlacklistLedArray = [];
 let ledBlacklist = [];
-let finalLedArray = [];
+// Canonical layout = what the JSON tab represents, BEFORE the blacklist is applied.
+// The blacklist is an overlay: final = blacklist(base). That keeps rule changes lossless and
+// makes them work for generated and for custom (JSON) layouts alike.
+let baseLeds = [];          // canonical layout without blacklist
+let baseSource = 'JSON';    // who produced baseLeds: 'classic' | 'matrix' | 'JSON'
+let finalLedArray = [];     // blacklist(baseLeds) or, on a generator tab preview, blacklist(generator output)
+let previewSource = 'JSON'; // what the preview currently shows: 'classic' | 'matrix' | 'JSON'
+let keystonePreviewReplaced = false; // keystone switch replaced a non-classic preview with the classic one
 let blacklist_editor = null;
 let aceEdt = null;
 const editors = {};
+
+// Sync between the generators (classic/matrix) and the JSON tab:
+//  - the JSON text is canonical: it is what gets saved
+//  - generator edits write the JSON (debounced), manual JSON edits only update the preview
+//  - tab clicks never write anything
+let lastWrittenJson = null; // text we wrote ourselves, used to recognise our own echo in the watch
+let pendingLeds = null;
+let jsonWriteTimer = null;
+let jsonPreviewTimer = null;
+const JSON_WRITE_DEBOUNCE_MS = 200;
+const JSON_PREVIEW_DEBOUNCE_MS = 250;
 
 const devSPI = ['apa102', 'apa104', 'hd108', 'lpd6803', 'lpd8806', 'p9813', 'sk6812spi', 'sk6822spi', 'sk9822', 'ws2801', 'ws2812spi'];
 const devFTDI = ['apa102_ftdi', 'sk6812_ftdi', 'ws2812_ftdi'];
@@ -19,301 +36,223 @@ const devHID = ['hyperionusbasp', 'lightpack', 'paintpack', 'rawhid'];
 
 const infoTextDefault = '<span>' + $.i18n("conf_leds_device_info_log") + ' </span><a href="" onclick="SwitchToMenuItem(\'MenuItemLogging\')" style="cursor:pointer">' + $.i18n("main_menu_logging_token") + '</a>';
 
-function getLedConfig() {
-
-  let ledConfig = { classic: {}, matrix: {} };
-
-  const classicSchema = globalThis.serverSchema.properties.ledConfig.properties.classic.properties;
-  for (let key in classicSchema) {
-    if (classicSchema[key].type === "boolean")
-      ledConfig.classic[key] = $('#ip_cl_' + key).is(':checked');
-    else if (classicSchema[key].type === "integer")
-      ledConfig.classic[key] = Number.parseInt($('#ip_cl_' + key).val());
-    else
-      ledConfig.classic[key] = $('#ip_cl_' + key).val();
+// One LED per line: line N+1 is LED N, which makes manual editing much easier
+function formatLeds(ledArray) {
+  if (!ledArray?.length) {
+    return "[]";
   }
-
-  const matrixSchema = globalThis.serverSchema.properties.ledConfig.properties.matrix.properties;
-  for (let key in matrixSchema) {
-    if (matrixSchema[key].type === "boolean")
-      ledConfig.matrix[key] = $('#ip_ma_' + key).is(':checked');
-    else if (matrixSchema[key].type === "integer")
-      ledConfig.matrix[key] = Number.parseInt($('#ip_ma_' + key).val());
-    else
-      ledConfig.matrix[key] = $('#ip_ma_' + key).val();
-  }
-
-  ledConfig.ledBlacklist = blacklist_editor.getEditor("root.ledBlacklist").getValue();
-
-  return ledConfig;
-}
-function restoreLedConfig(slConfig) {
-  //restore ledConfig - Classic
-  for (let key in slConfig.classic) {
-    if (typeof (slConfig.classic[key]) === "boolean")
-      $('#ip_cl_' + key).prop('checked', slConfig.classic[key]);
-    else
-      $('#ip_cl_' + key).val(slConfig.classic[key]);
-  }
-
-  //restore ledConfig - Matrix
-  for (let key in slConfig.matrix) {
-    if (typeof (slConfig.matrix[key]) === "boolean")
-      $('#ip_ma_' + key).prop('checked', slConfig.matrix[key]);
-    else
-      $('#ip_ma_' + key).val(slConfig.matrix[key]);
-  }
+  return "[\n" + ledArray.map((led) => "  " + JSON.stringify(led)).join(",\n") + "\n]";
 }
 
-function createClassicLeds() {
-  //get values
-  let params = {
-    ledstop: Number.parseInt($("#ip_cl_top").val()),
-    ledsbottom: Number.parseInt($("#ip_cl_bottom").val()),
-    ledsleft: Number.parseInt($("#ip_cl_left").val()),
-    ledsright: Number.parseInt($("#ip_cl_right").val()),
-    ledsglength: Number.parseInt($("#ip_cl_glength").val()),
-    ledsgpos: Number.parseInt($("#ip_cl_gpos").val()),
-    position: Number.parseInt($("#ip_cl_position").val()),
-    reverse: $("#ip_cl_reverse").is(":checked"),
+function writeLedsToJsonEditor(ledArray) {
+  const ledsEditor = editors['ledConfig']?.getEditor('root.ledConfig.jsonLayout.leds');
+  if (!ledsEditor || !editors['ledConfig'].ready) {
+    return;
+  }
+  clearTimeout(jsonPreviewTimer); // a pending manual-edit preview would be stale now
+  const text = formatLeds(ledArray);
+  lastWrittenJson = text;         // the watch recognises this value as our own write
+  ledsEditor.setValue(text);
+}
+
+// Debounced: dragging a keystone corner or typing in a field must not rewrite the Ace editor every frame
+function setLedsAceValue(ledArray) {
+  pendingLeds = ledArray;
+  clearTimeout(jsonWriteTimer);
+  jsonWriteTimer = setTimeout(flushLedsAceValue, JSON_WRITE_DEBOUNCE_MS);
+}
+
+function flushLedsAceValue() {
+  clearTimeout(jsonWriteTimer);
+  jsonWriteTimer = null;
+  if (!pendingLeds) {
+    return;
+  }
+  const leds = pendingLeds;
+  pendingLeds = null;
+  writeLedsToJsonEditor(leds);
+}
+
+// json-editor omits optional objects that were never set (advanced === undefined) and does not fill
+// defaults into an empty {}, so the generators must not rely on layoutConfig.advanced being complete.
+const CLASSIC_ADVANCED_DEFAULTS = {
+  hdepth: 8, vdepth: 5, overlap: 0, edgegap: 0,
+  ptlh: 0, ptlv: 0, ptrh: 100, ptrv: 0,
+  pblh: 0, pblv: 100, pbrh: 100, pbrv: 100
+};
+const MATRIX_ADVANCED_DEFAULTS = { gapleft: 0, gapright: 0, gaptop: 0, gapbottom: 0 };
+
+function withAdvanced(advanced, defaults) {
+  const result = { ...defaults };
+  Object.entries(advanced ?? {}).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      result[key] = value;
+    }
+  });
+  return result;
+}
+
+function getPreviewOptions(source) {
+  if (source !== 'classic') {
+    return undefined;
+  }
+  const classic = editors["ledConfig"]?.getEditor("root.ledConfig.classic")?.getValue();
+  return classic ? { keystonePoints: getKeystonePoints(classic) } : undefined;
+}
+
+// Show a layout in the preview with the blacklist applied. Does not touch the canonical layout.
+function renderPreview(base, source, options = getPreviewOptions(source)) {
+  finalLedArray = ledLayout.getBlackListLeds(base, ledBlacklist);
+  previewSource = source;
+  ledPreview.createLedPreview(finalLedArray, source, options);
+}
+
+// Make a layout canonical (this is what the JSON tab holds and what gets saved).
+// writeJson=true also (debounced) writes blacklist(base) into the JSON editor.
+function commitLayout(base, source, { writeJson = false, options } = {}) {
+  baseLeds = base;
+  baseSource = source;
+  renderPreview(base, source, options);
+  if (writeJson) {
+    setLedsAceValue(finalLedArray);
+  }
+}
+
+// Show a generator's output in the preview WITHOUT touching the JSON or the canonical layout,
+// so merely looking at a tab (or enabling keystone correction) cannot overwrite manual JSON edits.
+function previewGenerator(generator) {
+  const vals = editors["ledConfig"]?.getEditor(`root.ledConfig.${generator}`)?.getValue();
+  if (!vals) {
+    return;
+  }
+  if (generator === 'classic') {
+    createClassicLayout(vals, { writeJson: false });
+  } else {
+    createMatrixLayout(vals, { writeJson: false });
+  }
+}
+
+// Keystone correction edits the classic generator, so it is offered on the classic tab only.
+// Leaving that tab hides the switch and turns the correction off. This never renders anything itself:
+// the caller shows the preview of the tab that was clicked.
+function updateKeystoneSwitch(activeKey) {
+  const item = document.getElementById('leds_prev_keystone_item');
+  const input = document.getElementById('leds_prev_toggle_keystone_correction_area');
+  if (!item || !input) {
+    return;
+  }
+
+  const isClassic = activeKey === 'classic';
+  if (isClassic) {
+    item.style.removeProperty('display');
+  } else {
+    item.style.setProperty('display', 'none', 'important');
+    if (input.checked) {
+      input.checked = false;
+      keystonePreviewReplaced = false;
+      ledPreview.showKeystoneCorrectionArea(false);
+    }
+  }
+}
+
+// writeJson=true (default): the generator result becomes the canonical layout and is written to the JSON tab.
+// writeJson=false: only preview it (used when a tab is merely shown, so it cannot overwrite manual JSON edits).
+function createClassicLayout(layoutConfig, { writeJson = true } = {}) {
+  const adv = withAdvanced(layoutConfig.advanced, CLASSIC_ADVANCED_DEFAULTS);
+
+
+  console.log("content leds - createClassicLayout with layoutConfig ", layoutConfig);
+
+  let layoutParams = {
+    ledstop: layoutConfig.top,
+    ledsbottom: layoutConfig.bottom,
+    ledsleft: layoutConfig.left,
+    ledsright: layoutConfig.right,
+    ledsglength: layoutConfig.glength,
+    ledsgpos: layoutConfig.gpos,
+    position: layoutConfig.position,
+    reverse: layoutConfig.reverse,
 
     //advanced values
-    ledsVDepth: Number.parseInt($("#ip_cl_vdepth").val()) / 100,
-    ledsHDepth: Number.parseInt($("#ip_cl_hdepth").val()) / 100,
-    edgeVGap: Number.parseInt($("#ip_cl_edgegap").val()) / 100 / 2,
-    //cornerVGap : Number.parseInt($("#ip_cl_cornergap").val())/100/2,
-    overlap: $("#ip_cl_overlap").val() / 100,
+    ledsVDepth: adv.vdepth / 100,
+    ledsHDepth: adv.hdepth / 100,
+    edgeVGap: adv.edgegap / 100 / 2,
+    overlap: adv.overlap / 100,
 
     //trapezoid values % -> float
-    ptblh: Number.parseInt($("#ip_cl_pblh").val()) / 100,
-    ptblv: Number.parseInt($("#ip_cl_pblv").val()) / 100,
-    ptbrh: Number.parseInt($("#ip_cl_pbrh").val()) / 100,
-    ptbrv: Number.parseInt($("#ip_cl_pbrv").val()) / 100,
-    pttlh: Number.parseInt($("#ip_cl_ptlh").val()) / 100,
-    pttlv: Number.parseInt($("#ip_cl_ptlv").val()) / 100,
-    pttrh: Number.parseInt($("#ip_cl_ptrh").val()) / 100,
-    pttrv: Number.parseInt($("#ip_cl_ptrv").val()) / 100,
+    ptblh: adv.pblh / 100,
+    ptblv: adv.pblv / 100,
+    ptbrh: adv.pbrh / 100,
+    ptbrv: adv.pbrv / 100,
+    pttlh: adv.ptlh / 100,
+    pttlv: adv.ptlv / 100,
+    pttrh: adv.ptrh / 100,
+    pttrv: adv.ptrv / 100,
   }
 
-  const nonBlacklistLedArray = ledLayout.createClassicLedLayout(params);
-  console.log("Classic - nonBlacklistLedArray", nonBlacklistLedArray);
+  const generated = ledLayout.createClassicLedLayout(layoutParams);
+  console.log("Classic - generated LEDs:", generated.length);
 
-  const finalLedArray = ledLayout.getBlackListLeds(nonBlacklistLedArray, ledBlacklist);
+  // NOTE: the former gap pos/length corrections wrote to #ip_cl_ledsgpos / #ip_cl_ledsglength,
+  // which no longer exist. If still needed, set them via the editor, e.g.
+  // editors['ledConfig'].getEditor('root.ledConfig.classic.gpos').setValue(mpos);
 
-  console.log("Classic - finalLedArray", finalLedArray);
-
-  //check led gap pos
-  if (params.ledsgpos + params.ledsglength > finalLedArray.length) {
-    const mpos = Math.max(0, finalLedArray.length - params.ledsglength);
-    $('#ip_cl_ledsgpos').val(mpos);
+  const options = { keystonePoints: getKeystonePoints({ ...layoutConfig, advanced: adv }) };
+  if (writeJson) {
+    commitLayout(generated, 'classic', { writeJson: true, options });
+  } else {
+    renderPreview(generated, 'classic', options);
   }
-  //check led gap length
-  if (params.ledsglength >= finalLedArray.length) {
-    $('#ip_cl_ledsglength').val(finalLedArray.length - 1);
-  }
-
-  ledPreview.createLedPreview(finalLedArray, "classic");
-  aceEdt.set(finalLedArray);
 }
 
-function createMatrixLeds() {
+function createMatrixLayout(layoutConfig, { writeJson = true } = {}) {
+  const adv = withAdvanced(layoutConfig.advanced, MATRIX_ADVANCED_DEFAULTS);
   // Big thank you to RanzQ (Juha Rantanen) from Github for this script
   // https://raw.githubusercontent.com/RanzQ/hyperion-audio-effects/master/matrix-config.js
 
-  //get values
-  const ledshoriz = Number.parseInt($("#ip_ma_ledshoriz").val());
-  const ledsvert = Number.parseInt($("#ip_ma_ledsvert").val());
-  const cabling = $("#ip_ma_cabling").val();
-  const direction = $("#ip_ma_direction").val();
-  const start = $("#ip_ma_start").val();
-  const gap = {
+  console.log("content leds - createMatrixLayout with layoutConfig ", layoutConfig);
+
+  const gaps = {
     //gap values % -> float
-    left: Number.parseInt($("#ip_ma_gapleft").val()) / 100,
-    right: Number.parseInt($("#ip_ma_gapright").val()) / 100,
-    top: Number.parseInt($("#ip_ma_gaptop").val()) / 100,
-    bottom: Number.parseInt($("#ip_ma_gapbottom").val()) / 100,
+    left: adv.gapleft / 100,
+    right: adv.gapright / 100,
+    top: adv.gaptop / 100,
+    bottom: adv.gapbottom / 100,
   }
+  const generated = ledLayout.createMatrixLayout(layoutConfig.ledshoriz, layoutConfig.ledsvert, layoutConfig.cabling, layoutConfig.start, layoutConfig.direction, gaps);
+  console.log("Matrix - generated LEDs:", generated.length);
 
-  const nonBlacklistLedArray = ledLayout.createMatrixLayout(ledshoriz, ledsvert, cabling, start, direction, gap);
-  console.log("Matrix - nonBlacklistLedArray", nonBlacklistLedArray);
-  const finalLedArray = ledLayout.getBlackListLeds(nonBlacklistLedArray, ledBlacklist);
-  console.log("Maxtrix - finalLedArray", finalLedArray);
-
-  ledPreview.createLedPreview(finalLedArray, "matrix");
-  aceEdt.set(finalLedArray);
+  if (writeJson) {
+    commitLayout(generated, 'matrix', { writeJson: true });
+  } else {
+    renderPreview(generated, 'matrix');
+  }
 }
 
-function addClassicLayoutControls() {
-  $('.ledCLconstr').on("change", function () {
+// Keystone helpers -----------------------------------------------------------
 
-    //Ensure Values are in min/max ranges
-    if ($(this).val() < $(this).attr('min') * 1) { $(this).val($(this).attr('min')); }
-    if ($(this).val() > $(this).attr('max') * 1) { $(this).val($(this).attr('max')); }
-
-    //top/bottom and left/right must not overlap
-    switch (this.id) {
-      case "ip_cl_ptlh": {
-        const ptrh = Number.parseInt($("#ip_cl_ptrh").val());
-        if (this.value > ptrh) {
-          $(this).val(ptrh);
-        }
-        const pbrh = Number.parseInt($("#ip_cl_pbrh").val());
-        if (this.value > pbrh) {
-          $(this).val(pbrh);
-        }
-      }
-        break;
-      case "ip_cl_ptrh": {
-        const ptlh = Number.parseInt($("#ip_cl_ptlh").val());
-        if (this.value < ptlh) {
-          $(this).val(ptlh);
-        }
-        const pblh = Number.parseInt($("#ip_cl_pblh").val());
-        if (this.value < pblh) {
-          $(this).val(pblh);
-        }
-      }
-        break;
-      case "ip_cl_pblh": {
-        const pbrh = Number.parseInt($("#ip_cl_pbrh").val());
-        if (this.value > pbrh) {
-          $(this).val(pbrh);
-        }
-        const ptrh = Number.parseInt($("#ip_cl_ptrh").val());
-        if (this.value > ptrh) {
-          $(this).val(ptrh);
-        }
-      }
-        break;
-      case "ip_cl_pbrh": {
-        const pblh = Number.parseInt($("#ip_cl_pblh").val());
-        if (this.value < pblh) {
-          $(this).val(pblh);
-        }
-        const ptlh = Number.parseInt($("#ip_cl_ptlh").val());
-        if (this.value < ptlh) {
-          $(this).val(ptlh);
-        }
-      }
-        break;
-      case "ip_cl_ptlv": {
-        const pblv = Number.parseInt($("#ip_cl_pblv").val());
-        if (this.value > pblv) {
-          $(this).val(pblv);
-        }
-        const pbrv = Number.parseInt($("#ip_cl_pbrv").val());
-        if (this.value > pbrv) {
-          $(this).val(pbrv);
-        }
-      }
-        break;
-      case "ip_cl_pblv": {
-        const ptrv = Number.parseInt($("#ip_cl_ptrv").val());
-        if (this.value < ptrv) {
-          $(this).val(ptrv);
-        }
-        const ptlv = Number.parseInt($("#ip_cl_ptlv").val());
-        if (this.value < ptlv) {
-          $(this).val(ptlv);
-        }
-      }
-        break;
-      case "ip_cl_ptrv": {
-        const pbrv = Number.parseInt($("#ip_cl_pbrv").val());
-        if (this.value > pbrv) {
-          $(this).val(pbrv);
-        }
-        const pblv = Number.parseInt($("#ip_cl_pblv").val());
-        if (this.value > pblv) {
-          $(this).val(pblv);
-        }
-      }
-        break;
-      case "ip_cl_pbrv": {
-        const ptlv = Number.parseInt($("#ip_cl_ptlv").val());
-        if (this.value < ptlv) {
-          $(this).val(ptlv);
-        }
-        const ptrv = Number.parseInt($("#ip_cl_ptrv").val());
-        if (this.value < ptrv) {
-          $(this).val(ptrv);
-        }
-      }
-        break;
-
-      case "ip_cl_top":
-      case "ip_cl_bottom":
-      case "ip_cl_left":
-      case "ip_cl_right":
-      case "ip_cl_glength":
-      case "ip_cl_gpos": {
-        const ledstop = Number.parseInt($("#ip_cl_top").val());
-        const ledsbottom = Number.parseInt($("#ip_cl_bottom").val());
-        const ledsleft = Number.parseInt($("#ip_cl_left").val());
-        const ledsright = Number.parseInt($("#ip_cl_right").val());
-        const maxLEDs = ledstop + ledsbottom + ledsleft + ledsright;
-
-        const gpos = Number.parseInt($("#ip_cl_gpos").val());
-        $("#ip_cl_gpos").attr({ 'max': maxLEDs - 1 });
-
-        let max = maxLEDs - gpos;
-        if (gpos == 0 && max > 0) {
-          --max;
-        }
-        $("#ip_cl_glength").attr({ 'max': max });
-
-        const glength = Number.parseInt($("#ip_cl_glength").val());
-        if (glength + gpos >= maxLEDs) {
-          $("#ip_cl_glength").val($("#ip_cl_glength").attr('max'));
-        }
-      }
-        break;
-
-      default:
-    }
-    createClassicLeds();
-  });
+function getKeystonePoints(classic) {
+  const a = withAdvanced(classic.advanced, CLASSIC_ADVANCED_DEFAULTS);
+  return {
+    ptlh: a.ptlh, ptlv: a.ptlv, ptrh: a.ptrh, ptrv: a.ptrv,
+    pbrh: a.pbrh, pbrv: a.pbrv, pblh: a.pblh, pblv: a.pblv
+  };
 }
 
-function addMatrixLayoutControls() {
-  $('.ledMAconstr').on("change", function () {
-    valValue(this.id, this.value, this.min, this.max);
+const KEYSTONE_FIELDS = {
+  tl: ['ptlh', 'ptlv'], tr: ['ptrh', 'ptrv'],
+  br: ['pbrh', 'pbrv'], bl: ['pblh', 'pblv']
+};
 
-    // top/bottom and left/right must not overlap
-    switch (this.id) {
-      case "ip_ma_gapleft": {
-        const left = 100 - Number.parseInt($("#ip_ma_gapright").val());
-        if (this.value > left) {
-          $(this).val(left);
-        }
-      }
-        break;
-      case "ip_ma_gapright": {
-        const right = 100 - Number.parseInt($("#ip_ma_gapleft").val());
-        if (this.value > right) {
-          $(this).val(right);
-        }
-      }
-        break;
-      case "ip_ma_gaptop": {
-        const top = 100 - Number.parseInt($("#ip_ma_gapbottom").val());
-        if (this.value > top) {
-          $(this).val(top);
-        }
-      }
-        break;
-      case "ip_ma_gapbottom": {
-        const bottom = 100 - Number.parseInt($("#ip_ma_gaptop").val());
-        if (this.value > bottom) {
-          $(this).val(bottom);
-        }
-      }
-        break;
-      default:
-    }
-    createMatrixLeds();
-  });
+// Left corners must stay left of right corners, top corners above bottom corners
+function clampKeystone(adv, corner, h, v) {
+  const isLeft = corner === 'tl' || corner === 'bl';
+  const isTop = corner === 'tl' || corner === 'tr';
+  h = isLeft ? Math.min(h, adv.ptrh, adv.pbrh) : Math.max(h, adv.ptlh, adv.pblh);
+  v = isTop ? Math.min(v, adv.pblv, adv.pbrv) : Math.max(v, adv.ptlv, adv.ptrv);
+  return { h, v };
 }
+
 $(document).ready(function () {
   // translate
   performTranslation();
@@ -321,26 +260,32 @@ $(document).ready(function () {
   // update instance listing
   updateHyperionInstanceListing();
 
-  //add intros
-  if (globalThis.showOptHelp) {
-    createHintH("intro", $.i18n('conf_leds_device_intro'), "leddevice_intro");
-    createHintH("intro", $.i18n('conf_leds_layout_intro'), "layout_intro");
-    $('#led_vis_help').html('<div><div class="led_ex" style="background-color:black;margin-right:5px;margin-top:3px"></div><div style="display:inline-block;vertical-align:top">' + $.i18n('conf_leds_layout_preview_l1') + '</div></div><div class="led_ex" style="background-color:grey;margin-top:3px;margin-right:2px"></div><div class="led_ex" style="background-color: rgb(169, 169, 169);margin-right:5px;margin-top:3px;"></div><div style="display:inline-block;vertical-align:top">' + $.i18n('conf_leds_layout_preview_l2') + '</div>');
+  initializeUI();
+  removeOverlay();
+
+
+  function initializeUI() {
+
+    setupImagePreview();
+
+    //add intros
+    if (globalThis.showOptHelp) {
+      createHintH("intro", $.i18n('conf_leds_device_intro'), "leddevice_intro");
+      createHintH("intro", $.i18n('conf_leds_layout_intro'), "layout_intro");
+      $('#led_vis_help').html('<div><div class="led_ex" style="background-color:black;margin-right:5px;margin-top:3px"></div><div style="display:inline-block;vertical-align:top">' + $.i18n('conf_leds_layout_preview_l1') + '</div></div><div class="led_ex" style="background-color:grey;margin-top:3px;margin-right:2px"></div><div class="led_ex" style="background-color: rgb(169, 169, 169);margin-right:5px;margin-top:3px;"></div><div style="display:inline-block;vertical-align:top">' + $.i18n('conf_leds_layout_preview_l2') + '</div>');
+    }
   }
 
+
   if (isInstanceRunning(globalThis.currentHyperionInstance)) {
-    $("#leds_prev_toggle_live_video").show();
+    $("#leds_prev_toggle_live_video_item").show();
   } else {
-    $("#leds_prev_toggle_live_video").hide();
+    $("#leds_prev_toggle_live_video_item").hide();
   }
 
   //**************************************************
   // Handle LED-Layout Configuration
   //**************************************************
-  
-  restoreLedConfig(globalThis.serverConfig.ledConfig);
-  addClassicLayoutControls();
-  addMatrixLayoutControls();
 
   // check access level and adjust ui
   if (storedAccess == "default") {
@@ -351,103 +296,524 @@ $(document).ready(function () {
   // Wiki link
   $('#leds_wl').append('<p style="font-weight:bold">' + $.i18n('general_wiki_moreto', $.i18n('conf_leds_nav_label_ledlayout')) + buildWL("user/advanced/Advanced.html#led-layout", "Wiki") + '</p>');
 
-  $('#collapse1').on('shown.bs.collapse', function () {
-    $("#leds_prev_toggle_keystone_correction_area").show();
-    createClassicLeds();
+  // Initialise from config. The saved LEDs already contain any blacklist (it is baked into the JSON),
+  // so it is not applied again here; the blacklist only applies when a generator (re)creates the layout.
+  ledBlacklist = globalThis.serverConfig.ledConfig.ledBlacklist || [];
+  baseLeds = structuredClone(globalThis.serverConfig.leds ?? []);
+  baseSource = 'JSON';
+  finalLedArray = ledLayout.getBlackListLeds(baseLeds, ledBlacklist);
+  previewSource = 'JSON';
+  lastWrittenJson = formatLeds(baseLeds); // the start value below: recognised as "ours", so it never re-parses itself
+
+  appendPanel('ledConfig', 'conf_leds_layout_definition', 'mdi mdi-dots-grid');
+
+  JSONEditor.defaults.custom_validators.push(function (schema, value, path) {
+    // Must match the string property itself: the parent object 'jsonLayout' has no format
+    if (path !== 'root.ledConfig.jsonLayout.leds' || schema.format !== 'json' || typeof value !== 'string') {
+      return [];
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(value);
+    } catch (err) {
+      return [{
+        path,
+        property: 'format',
+        message: `Invalid JSON: ${err.message}`
+      }];
+    }
+
+    const ledsSchema = globalThis.schema?.leds;
+    if (!ledsSchema) {
+      return [];
+    }
+
+    const schemaErrors = this._validateSchema(ledsSchema, parsed, 'leds');
+    return schemaErrors.map((err) => ({
+      path,
+      property: err.property || 'schema',
+      message: `${err.path}: ${err.message}`
+    }));
   });
 
-  $('#collapse2').on('shown.bs.collapse', function () {
-    $("#leds_prev_toggle_keystone_correction_area").hide();
-    createMatrixLeds();
-  });
-
-  $('#collapse5').on('shown.bs.collapse', function () {
-    $("#leds_prev_toggle_keystone_correction_area").hide();
-
-    console.log("content leds - collapse5 ");
-    ledPreview.createLedPreview(finalLedArray, "text");
-    aceEdt.set(finalLedArray);
-  });
-
-  // Initialise from config and apply blacklist rules
-  nonBlacklistLedArray = globalThis.serverConfig.leds;
-  ledBlacklist = globalThis.serverConfig.ledConfig.ledBlacklist;
-  finalLedArray = ledLayout.getBlackListLeds(nonBlacklistLedArray, ledBlacklist);
-
-  const blacklistOptions = globalThis.serverSchema.properties.ledConfig.properties.ledBlacklist;
-  blacklist_editor = createEditor(editors, 'blacklist_conf', {
-    ledBlacklist: blacklistOptions,
-  }, null, {
-    bindDefaultChange: false,
-    bindSubmit: false,
-    setconfig: false,
-    useCard: true
-  });
-  blacklist_editor.on('ready', function () {
-    blacklist_editor.getEditor("root.ledBlacklist").setValue(ledBlacklist);
-  });
-
-  // v4 of json schema with diff required assignment - remove when hyperion schema moved to v4
-  const ledschema = { "items": { "additionalProperties": false, "required": ["hmin", "hmax", "vmin", "vmax"], "properties": { "name": { "type": "string" }, "colorOrder": { "enum": ["rgb", "bgr", "rbg", "brg", "gbr", "grb"], "type": "string" }, "hmin": { "maximum": 1, "minimum": 0, "type": "number" }, "hmax": { "maximum": 1, "minimum": 0, "type": "number" }, "vmin": { "maximum": 1, "minimum": 0, "type": "number" }, "vmax": { "maximum": 1, "minimum": 0, "type": "number" } }, "type": "object" }, "type": "array" };
-  //create jsonace editor
-  aceEdt = new JSONACEEditor(document.getElementById("aceedit"), {
-    mode: 'code',
-    schema: ledschema,
-    onChange: function () {
-      let success = true;
-      try {
-        aceEdt.get();
-      }
-      catch (err) {
-        success = false;
-      }
-
-      if (success) {
-        $('#leds_custom_updsim').prop("disabled", false);
-        $('#leds_custom_save').prop("disabled", false);
-      }
-      else {
-        $('#leds_custom_updsim').prop("disabled", true);
-        $('#leds_custom_save').prop("disabled", true);
-      }
-
-      if (globalThis.readOnlyMode) {
-        $('#leds_custom_save').prop('disabled', true);
+  const combinedLedConfigSchema = structuredClone(globalThis.schema.ledConfig);
+  combinedLedConfigSchema.properties.jsonLayout = {
+    type: "object",
+    title: "conf_leds_layout_json",
+    propertyOrder: 4,
+    required: true,
+        options: {
+          titleHidden: true,
+        },
+    properties: {
+      leds: {
+        type: "string",
+        format: "json",
+        title: "conf_leds_layout_generatedconf",
+        propertyOrder: 4,
+        options: {
+          title: "LEDs",
+          titleHidden: false,
+          ace: {
+            theme: "ace/theme/textmate",
+            minLines: 20,
+            maxLines: 35,
+            tabSize: 2,
+            useSoftTabs: true,
+            showPrintMargin: false
+          }
+        }
       }
     }
-  }, finalLedArray);
+  };
 
-  //TODO: HACK! No callback for schema validation - Add it!
-  setInterval(function () {
-    if ($('#aceedit table').hasClass('jsoneditor-text-errors')) {
-      $('#leds_custom_updsim').prop("disabled", true);
-      $('#leds_custom_save').prop("disabled", true);
+  console.log("combinedLedConfigSchema: ", { ledConfig: combinedLedConfigSchema });
+
+  createEditor(editors, 'ledConfig', { ledConfig: combinedLedConfigSchema }, null, {
+    bindDefaultChange: true, // validates the whole editor on every change and enables/disables the submit button
+    bindSubmit: true,
+    setconfig: true,
+    useCard: true,
+    startval: {
+      ledConfig: {
+        "jsonLayout": {
+          "leds": lastWrittenJson
+        }
+      }
+    },
+    onSubmit: (editor) => {
+      flushLedsAceValue(); // make sure a pending generator result is in the JSON editor before validating/saving
+
+      if (editor.validate().length > 0) {
+        return;
+      }
+
+      const layoutLedCount = JSON.parse(editors["ledConfig"].getEditor("root.ledConfig.jsonLayout.leds").getValue()).length;
+      const hardwareLedCount = editors["leddevice"]?.getEditor("root.generalOptions.hardwareLedCount")?.getValue();
+      if (hardwareLedCount !== undefined && hardwareLedCount < layoutLedCount) {
+        showInfoDialog('error', $.i18n("conf_leds_config_error"), $.i18n('conf_leds_error_hwled_lt_layout', hardwareLedCount, layoutLedCount));
+        return;
+      }
+
+      saveLedConfig(false);
+      //requestWriteConfig({ ledConfig, leds: parsedLeds });
     }
-  }, 1000);
+  });
+
+  editors["ledConfig"].watch('root.ledConfig.classic', () => {
+    if (!editors["ledConfig"].ready) {
+      return;
+    }
+
+    const newVals = editors["ledConfig"].getEditor("root.ledConfig.classic").getValue();
+
+    console.log("content leds - root.classic change :", newVals);
+    createClassicLayout(newVals);
+  });
+
+  editors["ledConfig"].watch('root.ledConfig.matrix', () => {
+    if (!editors["ledConfig"].ready) {
+      return;
+    }
+    const newVals = editors["ledConfig"].getEditor("root.ledConfig.matrix").getValue();
+    console.log("content leds - root.matrix change :", newVals);
+    if (!newVals) return;
+    createMatrixLayout(newVals);
+  });
+
+
+  editors["ledConfig"].watch('root.ledConfig.ledBlacklist', () => {
+    if (!editors["ledConfig"].ready) {
+      return;
+    }
+    ledBlacklist = editors["ledConfig"].getEditor("root.ledConfig.ledBlacklist")?.getValue() || [];
+
+    // The blacklist is an overlay on the canonical layout (generated or custom JSON):
+    // re-apply it to the pre-blacklist LEDs and write the result into the JSON tab.
+    flushManualJsonPreview(); // make sure a just-typed JSON edit is part of the canonical layout first
+    if (baseLeds.length > 0) {
+      commitLayout(baseLeds, baseSource, { writeJson: true });
+    }
+  });
+
+  // Keystone drag in the preview -> write the (clamped) value into the json-editor.
+  // The editor watch above then re-renders the preview, which repositions the handles.
+  ledPreview.setKeystoneChangeHandler((corner, { h, v }) => {
+    const classicEditor = editors["ledConfig"]?.getEditor("root.ledConfig.classic");
+    if (!classicEditor || !editors["ledConfig"].ready) {
+      return;
+    }
+
+    const classic = classicEditor.getValue();
+    const adv = withAdvanced(classic.advanced, CLASSIC_ADVANCED_DEFAULTS);
+    const [hKey, vKey] = KEYSTONE_FIELDS[corner];
+    const c = clampKeystone(adv, corner, h, v);
+    if (classic.advanced && adv[hKey] === c.h && adv[vKey] === c.v) {
+      return;
+    }
+
+    // One setValue on the classic object = one change event; also works if 'advanced' did not exist yet
+    classicEditor.setValue({ ...classic, advanced: { ...adv, [hKey]: c.h, [vKey]: c.v } });
+  });
+
+  // const watcherCallback = function (path) {
+  //   console.log(`field with path: [${path}] changed to [${JSON.stringify(this.getEditor(path).getValue())}]`);
+  //   // Do something
+  // };
+
+  // const registerLedConfigWatchers = () => {
+  //   Object.keys(editors["ledConfig"].editors || {}).forEach((key) => {
+  //     if (key !== 'root') {
+  //       editors["ledConfig"].watch(key, watcherCallback.bind(editors["ledConfig"], key));
+  //     }
+  //   });
+  // };
+
+  // editors["ledConfig"].on('ready', registerLedConfigWatchers);
+
+
+
+  const getJsonLayoutText = () =>
+    editors["ledConfig"]?.getEditor("root.ledConfig.jsonLayout.leds")?.getValue();
+
+  // Only errors of the JSON tab count here; problems in other tabs must not freeze the JSON preview
+  const isJsonLayoutValid = () =>
+    editors["ledConfig"].validate().every((err) => !err.path?.startsWith('root.ledConfig.jsonLayout'));
+
+  // JSON tab -> preview. The JSON editor content is the source of truth for the preview.
+  const renderJsonLayoutPreview = () => {
+    const text = getJsonLayoutText();
+    if (typeof text !== 'string' || text === '') {
+      return;
+    }
+
+    // Text that we wrote ourselves (initial value, generator, blacklist change): the canonical layout is
+    // already known. Re-parsing it would lose the pre-blacklist LEDs, so just show it.
+    if (text === lastWrittenJson && baseLeds.length > 0) {
+      renderPreview(baseLeds, 'JSON');
+      return;
+    }
+
+    if (!isJsonLayoutValid()) {
+      return; // keep showing the last good preview while the text is invalid
+    }
+
+    let leds;
+    try {
+      leds = JSON.parse(text);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(leds)) {
+      return;
+    }
+
+    commitLayout(leds, 'JSON'); // manual edit: new canonical layout, nothing is written back
+  };
+
+  const flushManualJsonPreview = () => {
+    if (jsonPreviewTimer) {
+      clearTimeout(jsonPreviewTimer);
+      jsonPreviewTimer = null;
+      renderJsonLayoutPreview();
+    }
+  };
+
+  // Manual edits in the JSON tab: update the preview, never write back.
+  // Our own writes (generator/blacklist -> JSON) are recognised by value and ignored.
+  editors["ledConfig"].watch('root.ledConfig.jsonLayout.leds', () => {
+    if (!editors["ledConfig"].ready) {
+      return;
+    }
+    if (getJsonLayoutText() === lastWrittenJson) {
+      return;
+    }
+
+    clearTimeout(jsonPreviewTimer);
+    jsonPreviewTimer = setTimeout(() => {
+      jsonPreviewTimer = null;
+      renderJsonLayoutPreview();
+    }, JSON_PREVIEW_DEBOUNCE_MS);
+  });
+
+  const getActiveLayoutKey = () => {
+    const layoutEditor = editors["ledConfig"]?.getEditor("root.ledConfig");
+    return layoutEditor?.rows?.find((row) => row.tab === layoutEditor.active_tab)?.key;
+  };
+
+  const updateLayoutPreview = (layoutType) => {
+    if (layoutType === 'classic' || layoutType === 'matrix') {
+      previewGenerator(layoutType);
+    } else if (layoutType === 'jsonLayout') {
+      renderJsonLayoutPreview();
+    } else {
+      renderConfiguredPreview(); // e.g. the blacklist tab: it applies to the canonical layout
+    }
+  };
+
+  // Re-show the canonical layout (e.g. when returning to the LED page)
+  const renderConfiguredPreview = () => {
+    const keystoneOn = document.getElementById('leds_prev_toggle_keystone_correction_area')?.checked;
+    if (keystoneOn && getActiveLayoutKey() === 'classic') {
+      previewGenerator('classic'); // keystone correction needs the classic output
+      return;
+    }
+
+    if (baseLeds.length > 0) {
+      renderPreview(baseLeds, baseSource);
+      return;
+    }
+
+    const activeKey = getActiveLayoutKey();
+    if (activeKey === 'classic' || activeKey === 'matrix' || activeKey === 'jsonLayout') {
+      updateLayoutPreview(activeKey);
+    }
+  };
+
+  editors["ledConfig"].on('ready', () => {
+    // Initial preview: render the configured (custom) JSON layout from the JSON editor itself
+    renderJsonLayoutPreview();
+    if (baseLeds.length === 0) {
+      renderConfiguredPreview(); // no LEDs configured yet: fall back to the active generator tab
+    }
+
+    const layoutEditor = editors["ledConfig"].getEditor("root.ledConfig");
+    if (!layoutEditor || !Array.isArray(layoutEditor.rows)) {
+      return;
+    }
+
+    updateKeystoneSwitch(getActiveLayoutKey());
+
+    // One handler for every tab: first adapt the keystone switch, then show the clicked tab's preview
+    layoutEditor.rows.forEach((row) => {
+      if (!row.tab) {
+        return;
+      }
+
+      row.tab.addEventListener('click', () => {
+        updateKeystoneSwitch(row.key);
+        updateLayoutPreview(row.key);
+      });
+    });
+  });
+
+
+  function setupImagePreview() {
+
+
+    createSection('layoutPreview', $.i18n("conf_leds_layout_preview"), '', 'fa-search', null, {}, 'card-default', '');      //appendPanel('layoutPreview', 'conf_leds_layout_preview', 'fa-search');
+
+
+    const layoutPreviewContainer = document.getElementById('editor_container_layoutPreview');
+
+    if (!layoutPreviewContainer) {
+      return;
+    }
+
+    layoutPreviewContainer.innerHTML = `
+      <p id="previewcreator" style="font-weight:bold"></p>
+      <p id="previewledcount" style="font-weight:bold"></p>
+      <p id="previewledpower" style="font-weight:bold"></p>
+      <div id="led_vis_help"></div>
+      <div class="col-lg-12 st_helper" style="position:relative; padding-left:0px; padding-right:0px">
+        <canvas id="image_preview" style="position:absolute; z-index:0"></canvas>
+        <div id="keystone_correction_area" style="position:absolute; z-index:20;"></div>
+        <div id="leds_preview"></div>
+      </div>`;
+
+    layoutPreviewContainer.closest('.card')?.querySelector('.card-header')?.insertAdjacentHTML(
+      'beforeend',
+      `<a href="#" class="fullscreen-btn float-end" role="button" title="Toggle fullscreen" style="color:inherit;">
+        <i class="fa fa-expand fa-fw"></i>
+      </a>`
+    );
+    performTranslation();
+
+    const layoutPreviewSubmitButton = document.getElementById('btn_submit_layoutPreview');
+
+    if (!layoutPreviewSubmitButton?.parentElement) {
+      return;
+    }
+
+    if (layoutPreviewSubmitButton) {
+      layoutPreviewSubmitButton.dataset.i18n = 'leds_prev_checklist';
+      layoutPreviewSubmitButton.setAttribute('type', 'button');
+      layoutPreviewSubmitButton.innerHTML = `<i class="fa fa-info-circle fa-fw"></i>${$.i18n('leds_prev_checklist')}`;
+    }
+
+    const layoutPreviewActionsContainer = layoutPreviewSubmitButton.parentElement;
+    layoutPreviewActionsContainer.replaceChildren();
+    layoutPreviewActionsContainer.style.textAlign = 'left';
+    layoutPreviewActionsContainer.classList.add('d-flex', 'align-items-center', 'justify-content-between', 'w-100');
+
+    const previewSwitchContainer = document.createElement('div');
+    previewSwitchContainer.className = 'd-inline-flex align-items-center flex-wrap gap-4';
+
+    const createSwitchItem = (input, label, id) => {
+      const item = document.createElement('div');
+      item.className = 'form-check form-switch form-switch-md d-inline-flex align-items-center gap-2 mb-0';
+      if (id) {
+        item.id = id;
+      }
+      item.appendChild(input);
+      item.appendChild(label);
+      previewSwitchContainer.appendChild(item);
+      return item;
+    };
+
+    const ledsPreviewSwitchInput = document.createElement('input');
+    ledsPreviewSwitchInput.className = 'form-check-input';
+    ledsPreviewSwitchInput.setAttribute('role', 'switch');
+    ledsPreviewSwitchInput.id = 'leds_prev_toggle_num';
+    ledsPreviewSwitchInput.type = 'checkbox';
+    ledsPreviewSwitchInput.setAttribute('switch', '');
+    ledsPreviewSwitchInput.addEventListener('change', () => {
+      ledPreview.showLedsPreview(ledsPreviewSwitchInput.checked);
+    });
+
+    const ledsPreviewSwitchLabel = document.createElement('label');
+    ledsPreviewSwitchLabel.className = 'form-check-label';
+    ledsPreviewSwitchLabel.setAttribute('for', ledsPreviewSwitchInput.id);
+    ledsPreviewSwitchLabel.dataset.i18n = 'main_ledsim_btn_togglelednumber';
+    ledsPreviewSwitchLabel.textContent = $.i18n('main_ledsim_btn_togglelednumber');
+
+    createSwitchItem(ledsPreviewSwitchInput, ledsPreviewSwitchLabel, null);
+
+    const livePreviewSwitchInput = document.createElement('input');
+    livePreviewSwitchInput.className = 'form-check-input';
+    livePreviewSwitchInput.setAttribute('role', 'switch');
+    livePreviewSwitchInput.id = 'leds_prev_toggle_live_video';
+    livePreviewSwitchInput.type = 'checkbox';
+    livePreviewSwitchInput.setAttribute('switch', '');
+    livePreviewSwitchInput.addEventListener('change', () => {
+      ledPreview.showLivePreview(livePreviewSwitchInput.checked);
+    });
+
+    const livePreviewSwitchLabel = document.createElement('label');
+    livePreviewSwitchLabel.className = 'form-check-label';
+    livePreviewSwitchLabel.setAttribute('for', livePreviewSwitchInput.id);
+    livePreviewSwitchLabel.dataset.i18n = 'main_ledsim_btn_togglelivevideo';
+    livePreviewSwitchLabel.textContent = $.i18n('main_ledsim_btn_togglelivevideo');
+
+    createSwitchItem(livePreviewSwitchInput, livePreviewSwitchLabel, 'leds_prev_toggle_live_video_item');
+
+    const keystoneCorrectionPreviewSwitchInput = document.createElement('input');
+    keystoneCorrectionPreviewSwitchInput.className = 'form-check-input';
+    keystoneCorrectionPreviewSwitchInput.setAttribute('role', 'switch');
+    keystoneCorrectionPreviewSwitchInput.id = 'leds_prev_toggle_keystone_correction_area';
+    keystoneCorrectionPreviewSwitchInput.type = 'checkbox';
+    keystoneCorrectionPreviewSwitchInput.setAttribute('switch', '');
+    keystoneCorrectionPreviewSwitchInput.addEventListener('change', () => {
+      const show = keystoneCorrectionPreviewSwitchInput.checked;
+
+      if (show) {
+        // The corners edit the classic generator, so they only make sense on its output.
+        // If the preview currently shows something else (e.g. the custom JSON layout), switch it to the classic
+        // preview first. This is preview-only: the JSON and the canonical layout stay untouched.
+        keystonePreviewReplaced = previewSource !== 'classic';
+        if (keystonePreviewReplaced) {
+          previewGenerator('classic');
+        }
+      } else if (keystonePreviewReplaced) {
+        // Go back to the layout that was shown before the switch was turned on
+        keystonePreviewReplaced = false;
+        if (baseLeds.length > 0) {
+          renderPreview(baseLeds, baseSource);
+        }
+      }
+
+      ledPreview.showKeystoneCorrectionArea(show);
+    });
+
+    const keystoneCorrectionPreviewSwitchLabel = document.createElement('label');
+    keystoneCorrectionPreviewSwitchLabel.className = 'form-check-label';
+    keystoneCorrectionPreviewSwitchLabel.setAttribute('for', keystoneCorrectionPreviewSwitchInput.id);
+    keystoneCorrectionPreviewSwitchLabel.dataset.i18n = 'conf_leds_layout_btn_keystone';
+    keystoneCorrectionPreviewSwitchLabel.textContent = $.i18n('conf_leds_layout_btn_keystone');
+
+    const keystoneSwitchItem = createSwitchItem(keystoneCorrectionPreviewSwitchInput, keystoneCorrectionPreviewSwitchLabel, 'leds_prev_keystone_item');
+    // Only meaningful on the classic tab: shown/hidden by updateKeystoneSwitch(), hidden until the editor is ready.
+    // (Use the element reference: the container is not attached to the document yet at this point.)
+    keystoneSwitchItem.style.setProperty('display', 'none', 'important');
+
+    const checkListButton = document.createElement('button');
+    checkListButton.id = 'leds_prev_checklist';
+    checkListButton.type = 'button';
+    checkListButton.className = 'btn btn-primary';
+    checkListButton.innerHTML = '<i class="fa fa-info-circle fa-fw"></i><span data-i18n="conf_leds_layout_btn_checklist"></span>';
+    checkListButton.querySelector('span').textContent = $.i18n('conf_leds_layout_btn_checklist');
+    checkListButton.addEventListener('click', () => {
+      ledPreview.showCheckList();
+    });
+
+    layoutPreviewActionsContainer.appendChild(previewSwitchContainer);
+    layoutPreviewActionsContainer.appendChild(checkListButton);
+  }
+
+  //  createClassicLayout();
+
+  // // v4 of json schema with diff required assignment - remove when hyperion schema moved to v4
+  // const ledschema = { "items": { "additionalProperties": false, "required": ["hmin", "hmax", "vmin", "vmax"], "properties": { "name": { "type": "string" }, "colorOrder": { "enum": ["rgb", "bgr", "rbg", "brg", "gbr", "grb"], "type": "string" }, "hmin": { "maximum": 1, "minimum": 0, "type": "number" }, "hmax": { "maximum": 1, "minimum": 0, "type": "number" }, "vmin": { "maximum": 1, "minimum": 0, "type": "number" }, "vmax": { "maximum": 1, "minimum": 0, "type": "number" } }, "type": "object" }, "type": "array" };
+  // //create jsonace editor
+  // aceEdt = new JSONACEEditor(document.getElementById("aceedit"), {
+  //   mode: 'code',
+  //   schema: ledschema,
+  //   onChange: function () {
+  //     let success = true;
+  //     try {
+  //       aceEdt.get();
+  //     }
+  //     catch (err) {
+  //       success = false;
+  //     }
+
+  //     if (success) {
+  //       $('#leds_custom_updsim').prop("disabled", false);
+  //       $('#leds_custom_save').prop("disabled", false);
+  //     }
+  //     else {
+  //       $('#leds_custom_updsim').prop("disabled", true);
+  //       $('#leds_custom_save').prop("disabled", true);
+  //     }
+
+  //     if (globalThis.readOnlyMode) {
+  //       $('#leds_custom_save').prop('disabled', true);
+  //     }
+  //   }
+  // }, finalLedArray);
+
+  // //TODO: HACK! No callback for schema validation - Add it!
+  // setInterval(function () {
+  //   if ($('#aceedit table').hasClass('jsoneditor-text-errors')) {
+  //     $('#leds_custom_updsim').prop("disabled", true);
+  //     $('#leds_custom_save').prop("disabled", true);
+  //   }
+  // }, 1000);
 
   $('.jsoneditor-menu').toggle();
 
   // validate textfield and update preview
-  $("#leds_custom_updsim").off().on("click", function () {
-    nonBlacklistLedArray = aceEdt.get();
-    finalLedArray = ledLayout.getBlackListLeds(nonBlacklistLedArray, ledBlacklist);
+  // $("#leds_custom_updsim").off().on("click", function () {
+  //   nonBlacklistLedArray = aceEdt.get();
+  //   finalLedArray = ledLayout.getBlackListLeds(nonBlacklistLedArray, ledBlacklist);
 
-    console.log("content leds - leds_custom_updsim on click ");
-    ledPreview.createLedPreview(finalLedArray);
-  });
+  //   console.log("content leds - leds_custom_updsim on click ");
+  //   ledPreview.createLedPreview(finalLedArray);
+  // });
 
   // save led layout, the generated textfield configuration always represents the latest layout
-  $("#btn_ma_save, #btn_cl_save, #btn_bl_save, #leds_custom_save").off().on("click", function () {
-    const hardwareLedCount = editors["leddevice"].getEditor("root.generalOptions.hardwareLedCount").getValue();
-    const layoutLedCount = aceEdt.get().length;
+  // $("#btn_submit_ledConfig").off().on("click", function () {
+  //   const hardwareLedCount = editors["leddevice"].getEditor("root.generalOptions.hardwareLedCount").getValue();
+  //   const layoutLedCount =  editors["leds"].get().length;
 
-    if (hardwareLedCount < layoutLedCount) {
-      // Not enough hardware LEDs for configured layout
-      showInfoDialog('error', $.i18n("conf_leds_config_error"), $.i18n('conf_leds_error_hwled_lt_layout', hardwareLedCount, layoutLedCount));
-    } else {
-      saveLedConfig(false);
-    }
-  });
+  //   if (hardwareLedCount < layoutLedCount) {
+  //     // Not enough hardware LEDs for configured layout
+  //     showInfoDialog('error', $.i18n("conf_leds_config_error"), $.i18n('conf_leds_error_hwled_lt_layout', hardwareLedCount, layoutLedCount));
+  //   } else {
+  //     saveLedConfig(false);
+  //   }
+  // });
 
   // toggle right icon on "Advanced Settings" click
   $('#advanced_settings').on('click', function (e) {
@@ -457,31 +823,31 @@ $(document).ready(function () {
 
 
   // nav
-  $('#leds_cfg_nav a[data-toggle="tab"]').off().on('shown.bs.tab', function (e) {
+  $('#leds_cfg_nav a[data-bs-toggle="tab"]').off().on('shown.bs.tab', function (e) {
     const target = $(e.target).attr("href") // activated tab
     if (target == "#menu_gencfg") {
       onLedLayoutTab = true;
-      $('#leds_custom_updsim').trigger('click');
+      renderConfiguredPreview();
     } else {
       onLedLayoutTab = false;
       globalThis.dispatchEvent(new Event('resize')); // remove keystone correction lines
     }
 
-    blacklist_editor.on('change', function () {
-      // only update preview, if config is valid
-      if (blacklist_editor.validate().length <= 0) {
+    // blacklist_editor.on('change', function () {
+    //   // only update preview, if config is valid
+    //   if (blacklist_editor.validate().length <= 0) {
 
-        ledBlacklist = blacklist_editor.getEditor("root.ledBlacklist").getValue();
-        finalLedArray = ledLayout.getBlackListLeds(nonBlacklistLedArray, ledBlacklist);
+    //     ledBlacklist = blacklist_editor.getEditor("root.ledBlacklist").getValue();
+    //     finalLedArray = ledLayout.getBlackListLeds(nonBlacklistLedArray, ledBlacklist);
 
-        console.log("content leds - blacklist_editor on change ");        
-        ledPreview.createLedPreview(finalLedArray);
-        aceEdt.set(finalLedArray);
-      }
+    //     console.log("content leds - blacklist_editor on change ");
+    //     ledPreview.createLedPreview(finalLedArray);
+    //     //aceEdt.set(finalLedArray);
+    //   }
 
-      // change save button state based on validation result
-      blacklist_editor.validate().length || globalThis.readOnlyMode ? $('#btn_bl_save').prop('disabled', true) : $('#btn_bl_save').prop('disabled', false);
-    });
+    //   // change save button state based on validation result
+    //   blacklist_editor.validate().length || globalThis.readOnlyMode ? $('#btn_bl_save').prop('disabled', true) : $('#btn_bl_save').prop('disabled', false);
+    // });
 
   });
 
@@ -521,7 +887,7 @@ $(document).ready(function () {
     }, null, {
       bindDefaultChange: false,
       bindSubmit: false,
-      setconfig: false,
+      setconfig: true,
       useCard: true
     });
 
@@ -777,12 +1143,12 @@ $(document).ready(function () {
       if (editors["leddevice"].validate().length) {
         canSave = false;
       } else if (canIdentify) {
-          $("#btn_test_controller").show();
-          $('#btn_test_controller').prop('disabled', false);
-        } else {
-          $('#btn_test_controller').hide();
-          $('#btn_test_controller').prop('disabled', true);
-        }
+        $("#btn_test_controller").show();
+        $('#btn_test_controller').prop('disabled', false);
+      } else {
+        $('#btn_test_controller').hide();
+        $('#btn_test_controller').prop('disabled', true);
+      }
 
       if (canSave) {
         if (!globalThis.readOnlyMode) {
@@ -873,15 +1239,15 @@ $(document).ready(function () {
 
           case "homeassistant":
             {
-            const port = editors["leddevice"].getEditor("root.specificOptions.port").getValue();
-            const useSsl = editors["leddevice"].getEditor("root.specificOptions.useSsl").getValue();
-            const token = editors["leddevice"].getEditor("root.specificOptions.token").getValue();
-            if (token === "") {
-              return;
-            }
+              const port = editors["leddevice"].getEditor("root.specificOptions.port").getValue();
+              const useSsl = editors["leddevice"].getEditor("root.specificOptions.useSsl").getValue();
+              const token = editors["leddevice"].getEditor("root.specificOptions.token").getValue();
+              if (token === "") {
+                return;
+              }
 
-            params = { host, port, useSsl, token, filter: "states" };
-            getProperties_device(ledType, host, params);
+              params = { host, port, useSsl, token, filter: "states" };
+              getProperties_device(ledType, host, params);
             }
             break;
 
@@ -1502,7 +1868,7 @@ function saveLedConfig(genDefLayout = false) {
         //smoothing off, if new device
         result.smoothing = { enable: false };
       }
-  // falls through intentionally
+    // falls through intentionally
     case "adalight":
     case "atmo":
     case "dmx":
@@ -1546,8 +1912,10 @@ function saveLedConfig(genDefLayout = false) {
 
   //Rewrite whole LED & Layout configuration, in case changes were done across tabs and no default layout
   if (genDefLayout !== true) {
-    result.ledConfig = getLedConfig();
-    result.leds = JSON.parse(aceEdt.getText());
+    const { jsonLayout, ...ledConfig } = editors["ledConfig"].getEditor("root.ledConfig").getValue();
+    result.ledConfig = ledConfig;
+    // The blacklist always applies to the saved layout, exactly as in the preview (idempotent if already baked in)
+    result.leds = ledLayout.getBlackListLeds(JSON.parse(jsonLayout.leds), ledBlacklist);
   }
 
   requestWriteConfig(result);
@@ -1673,30 +2041,32 @@ const updateOutputSelectList = function (ledType, discoveryInfo) {
           case "sedu":
           case "skydimo":
           case "tpm2":
-            { for (const device of discoveryInfo.devices) {
-              if (device.udev) {
-                enumVals.push(device.systemLocation);
-              } else {
-                enumVals.push(device.portName);
+            {
+              for (const device of discoveryInfo.devices) {
+                if (device.udev) {
+                  enumVals.push(device.systemLocation);
+                } else {
+                  enumVals.push(device.portName);
+                }
+                enumTitleVals.push(device.portName + " (" + device.vendorIdentifier + "|" + device.productIdentifier + ") - " + device.manufacturer);
               }
-              enumTitleVals.push(device.portName + " (" + device.vendorIdentifier + "|" + device.productIdentifier + ") - " + device.manufacturer);
-            }
 
-            // Select configured device
-            const configuredDeviceType = globalThis.serverConfig.device.type;
-            const configuredOutput = globalThis.serverConfig.device.output;
-            if (ledType === configuredDeviceType) {
-              if ($.inArray(configuredOutput, enumVals) == -1) {
-                enumVals.push(globalThis.serverConfig.device.output);
-                enumDefaultVal = configuredOutput;
-              } else {
-                enumDefaultVal = configuredOutput;
+              // Select configured device
+              const configuredDeviceType = globalThis.serverConfig.device.type;
+              const configuredOutput = globalThis.serverConfig.device.output;
+              if (ledType === configuredDeviceType) {
+                if ($.inArray(configuredOutput, enumVals) == -1) {
+                  enumVals.push(globalThis.serverConfig.device.output);
+                  enumDefaultVal = configuredOutput;
+                } else {
+                  enumDefaultVal = configuredOutput;
+                }
               }
+              else {
+                addSelect = true;
+              }
+              break;
             }
-            else {
-              addSelect = true;
-            }
-            break; }
           default:
         }
       }
@@ -1716,42 +2086,44 @@ const updateOutputSelectList = function (ledType, discoveryInfo) {
           case "ws2812_ftdi":
           case "sk6812_ftdi":
           case "apa102_ftdi":
-            { for (const device of discoveryInfo.devices) {
-              enumVals.push(device.ftdiOpenString);
+            {
+              for (const device of discoveryInfo.devices) {
+                enumVals.push(device.ftdiOpenString);
 
-              let title = "FTDI";
-              if (device.manufacturer) {
-                title = device.manufacturer;
+                let title = "FTDI";
+                if (device.manufacturer) {
+                  title = device.manufacturer;
+                }
+
+                if (device.serialNumber) {
+                  title += " - " + device.serialNumber;
+                }
+                title += " (" + device.vendorIdentifier + "|" + device.productIdentifier + ")";
+
+                if (device.description) {
+                  title += " " + device.description;
+                }
+
+                enumTitleVals.push(title);
               }
 
-              if (device.serialNumber) {
-                title += " - " + device.serialNumber;
+              // Select configured device
+              const configuredDeviceType = globalThis.serverConfig.device.type;
+              const configuredOutput = globalThis.serverConfig.device.output;
+              if (ledType === configuredDeviceType) {
+                if ($.inArray(configuredOutput, enumVals) == -1) {
+                  enumVals.push(globalThis.serverConfig.device.output);
+                  enumDefaultVal = configuredOutput;
+                } else {
+                  enumDefaultVal = configuredOutput;
+                }
               }
-              title += " (" + device.vendorIdentifier + "|" + device.productIdentifier + ")";
-
-              if (device.description) {
-                title += " " + device.description;
+              else {
+                addSelect = true;
               }
 
-              enumTitleVals.push(title);
+              break;
             }
-
-            // Select configured device
-            const configuredDeviceType = globalThis.serverConfig.device.type;
-            const configuredOutput = globalThis.serverConfig.device.output;
-            if (ledType === configuredDeviceType) {
-              if ($.inArray(configuredOutput, enumVals) == -1) {
-                enumVals.push(globalThis.serverConfig.device.output);
-                enumDefaultVal = configuredOutput;
-              } else {
-                enumDefaultVal = configuredOutput;
-              }
-            }
-            else {
-              addSelect = true;
-            }
-
-            break; }
           default:
         }
       }
@@ -1781,21 +2153,23 @@ const updateOutputSelectList = function (ledType, discoveryInfo) {
           case "ws2812spi":
           case "hd108":
           case "piblaster":
-            { for (const device of discoveryInfo.devices) {
-              enumVals.push(device.systemLocation);
-              enumTitleVals.push(device.deviceName + " (" + device.systemLocation + ")");
-            }
+            {
+              for (const device of discoveryInfo.devices) {
+                enumVals.push(device.systemLocation);
+                enumTitleVals.push(device.deviceName + " (" + device.systemLocation + ")");
+              }
 
-            // Select configured device
-            const configuredDeviceType = globalThis.serverConfig.device.type;
-            const configuredOutput = globalThis.serverConfig.device.output;
-            if (ledType === configuredDeviceType && $.inArray(configuredOutput, enumVals) != -1) {
-              enumDefaultVal = configuredOutput;
+              // Select configured device
+              const configuredDeviceType = globalThis.serverConfig.device.type;
+              const configuredOutput = globalThis.serverConfig.device.output;
+              if (ledType === configuredDeviceType && $.inArray(configuredOutput, enumVals) != -1) {
+                enumDefaultVal = configuredOutput;
+              }
+              else {
+                addSelect = true;
+              }
+              break;
             }
-            else {
-              addSelect = true;
-            }
-            break; }
           default:
         }
       }
@@ -1959,7 +2333,7 @@ function updateElements(ledType, key) {
           $("#ip_ma_cabling").val("parallel");
           $("#ip_ma_direction").val("horizontal");
           $("#ip_ma_start").val("top-left");
-          createMatrixLeds();
+          createMatrixLayout();
         }
         break;
 
@@ -2051,10 +2425,10 @@ function validateWledLedCount(hardwareLedCount) {
           }
         } else if (hardwareLedCount > maxLedCount) {
           //WLED is DDP ready
-            const newStreamingProtocol = "DDP";
-            showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('conf_leds_error_hwled_gt_maxled_protocol', hardwareLedCount, maxLedCount, newStreamingProtocol));
-            editors["leddevice"].getEditor("root.specificOptions.streamProtocol").setValue(newStreamingProtocol);
-          }
+          const newStreamingProtocol = "DDP";
+          showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('conf_leds_error_hwled_gt_maxled_protocol', hardwareLedCount, maxLedCount, newStreamingProtocol));
+          editors["leddevice"].getEditor("root.specificOptions.streamProtocol").setValue(newStreamingProtocol);
+        }
       }
     }
   }

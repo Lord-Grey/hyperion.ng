@@ -1,15 +1,19 @@
 <!DOCTYPE html>
 <html>
+
 <head>
   <title>Hyperion - LED Device Configuration</title>
 </head>
+
 <div class="container-fluid">
-  <h3 class="page-header"><i class="mdi mdi-lightbulb-on fa-fw"></i><span data-i18n="main_menu_leds_conf_token">LED Hardware</span></h3>
+  <h3 class="page-header"><i class="mdi mdi-lightbulb-on fa-fw"></i><span data-i18n="main_menu_leds_conf_token">LED
+      Hardware</span></h3>
 
   <div class="card card-default" style="border:0;">
     <div class="card-header card-instance">
       <div class="dropdown">
-        <a id="active_instance_dropdown" class="dropdown-toggle" data-bs-toggle="dropdown" href="#" style="text-decoration:none;display:flex;align-items:center;">
+        <a id="active_instance_dropdown" class="dropdown-toggle" data-bs-toggle="dropdown" href="#"
+          style="text-decoration:none;display:flex;align-items:center;">
           <span class="mdi mdi-lightbulb-group" style="margin-right:5px;"></span>
           <div id="active_instance_friendly_name"></div>
         </a>
@@ -19,8 +23,10 @@
   </div>
 
   <ul id="leds_cfg_nav" class="nav nav-tabs">
-    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#menu_controller" data-i18n="conf_leds_nav_label_ledcontroller">LED Controller</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#menu_gencfg" data-i18n="conf_leds_nav_label_ledlayout">LED Layout</a></li>
+    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#menu_controller"
+        data-i18n="conf_leds_nav_label_ledcontroller">LED Controller</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#menu_gencfg"
+        data-i18n="conf_leds_nav_label_ledlayout">LED Layout</a></li>
   </ul>
 
   <div class="tab-content">
@@ -30,8 +36,10 @@
         <div class="col-lg-6">
           <div class="card card-default">
             <div class="card-header form-group">
-              <label for="leddevices" class="card-title" data-i18n="conf_leds_contr_label_contrtype">Controller type:</label>
-              <select id="leddevices" class="form-control" style="color:black;width:auto;margin-left:10px;display:inline-block"></select>
+              <label for="leddevices" class="card-title" data-i18n="conf_leds_contr_label_contrtype">Controller
+                type:</label>
+              <select id="leddevices" class="form-control"
+                style="color:black;width:auto;margin-left:10px;display:inline-block"></select>
             </div>
 
             <div class="card-body">
@@ -40,19 +48,24 @@
               <div id='info_container' class="alert alert-info" style="margin-top:0px">
                 <h4 data-i18n="dashboard_infobox_label_title">Information</h4>
                 <div id='info_container_text'>
-                  <span data-i18n="conf_leds_device_info_log"> In case your LEDs do not work, check here for errors: </span>
-                  <a onclick="SwitchToMenuItem('MenuItemLogging')" data-i18n="main_menu_logging_token" style="cursor:pointer"></a>
+                  <span data-i18n="conf_leds_device_info_log"> In case your LEDs do not work, check here for errors:
+                  </span>
+                  <a onclick="SwitchToMenuItem('MenuItemLogging')" data-i18n="main_menu_logging_token"
+                    style="cursor:pointer"></a>
                 </div>
               </div>
             </div>
             <div class="card-footer" style="text-align:right">
-              <button id='btn_layout_controller' class="btn btn-primary" disabled data-bs-toggle="tooltip" data-placement="top" title="Generate a layout for the configured device">
+              <button id='btn_layout_controller' class="btn btn-primary" disabled data-bs-toggle="tooltip"
+                data-placement="top" title="Generate a layout for the configured device">
                 <i class="fa fa-fw fa-save"></i><span data-i18n="wiz_layout">Generate Layout</span>
               </button>
-              <button id='btn_test_controller' class="btn btn-primary" disabled data-bs-toggle="tooltip" data-placement="top" title="Identify configured device by lighting it up">
+              <button id='btn_test_controller' class="btn btn-primary" disabled data-bs-toggle="tooltip"
+                data-placement="top" title="Identify configured device by lighting it up">
                 <i class="fa fa-fw fa-save"></i><span data-i18n="wiz_identify">Identify/Test</span>
               </button>
-              <button id='btn_submit_controller' class="btn btn-primary" data-bs-toggle="tooltip" data-placement="top" title="Save the device's connectivity configuration">
+              <button id='btn_submit_controller' class="btn btn-primary" data-bs-toggle="tooltip" data-placement="top"
+                title="Save the device's connectivity configuration">
                 <i class="fa fa-fw fa-save"></i><span data-i18n="general_button_savesettings">Save Settings</span>
               </button>
             </div>
@@ -63,422 +76,17 @@
 
     <div id="menu_gencfg" class="tab-pane fade" style="padding-top:10px">
 
+      <div class="col-lg-12" id="layout_intro"></div>
       <div class="row">
-        <div class="col-lg-12" id="layout_intro"></div>
         <div class="col-lg-6 col-md-12" id="layout_type">
-          <div class="accordion" id="accordion">
-            <div class="accordion-item">
-              <h2 class="accordion-header" id="classic_panel">
-                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse1" data-bs-parent="#accordion" aria-expanded="false" aria-controls="collapse1">
-                  <i class="fa fa-television fa-fw"></i><span data-i18n="conf_leds_layout_frame">Classic Layout (LED Frame)</span>
-                </button>
-              </h2>
-              <div id="collapse1" class="accordion-collapse collapse">
-                <div class="accordion-body">
-                  <table class="table table-borderless borderless">
-                    <tbody>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_cl_top" data-i18n="conf_leds_layout_cl_top">Top</label>
-                        </td>
-                        <td class="itd input-group">
-                          <input class="form-control ledCLconstr " id="ip_cl_top" type="number" value="1" min="0" step="1"></input>
-                          <div class="input-group-addon" data-i18n="edt_append_leds">LEDs</div>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_cl_bottom" data-i18n="conf_leds_layout_cl_bottom">Bottom</label>
-                        </td>
-                        <td class="itd input-group">
-                          <input class="form-control ledCLconstr" id="ip_cl_bottom" type="number" value="0" min="0" step="1"></input>
-                          <div class="input-group-addon" data-i18n="edt_append_leds">LEDs</div>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_cl_left" data-i18n="conf_leds_layout_cl_left">Left</label>
-                        </td>
-                        <td class="itd input-group">
-                          <input class="form-control ledCLconstr" id="ip_cl_left" type="number" value="0" min="0" step="1"></input>
-                          <div class="input-group-addon" data-i18n="edt_append_leds">LEDs</div>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_cl_right" data-i18n="conf_leds_layout_cl_right">Right</label>
-                        </td>
-                        <td class="itd input-group">
-                          <input class="form-control ledCLconstr" id="ip_cl_right" type="number" value="0" min="0" step="1"></input>
-                          <div class="input-group-addon" data-i18n="edt_append_leds">LEDs</div>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_cl_glength" data-i18n="conf_leds_layout_cl_gaglength">Gap length</label>
-                        </td>
-                        <td class="itd input-group">
-                          <input class="form-control ledCLconstr" id="ip_cl_glength" type="number" value="0" min="0" step="1"></input>
-                          <div class="input-group-addon" data-i18n="edt_append_leds">LEDs</div>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_cl_gpos" data-i18n="conf_leds_layout_cl_gappos">Gap position</label>
-                        </td>
-                        <td class="itd">
-                          <input class="form-control ledCLconstr" id="ip_cl_gpos" type="number" value="0" min="0" step="1">
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_cl_position" data-i18n="conf_leds_layout_cl_inppos">Input position</label>
-                        </td>
-                        <td class="itd">
-                          <input class="form-control ledCLconstr" id="ip_cl_position" type="number" value="0" min="0" step="1">
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_cl_reverse" data-i18n="conf_leds_layout_cl_reversdir">Reverse direction</label>
-                        </td>
-                        <td class="itd">
-                          <div class="checkbox">
-                            <input class="ledCLconstr" id="ip_cl_reverse" type="checkbox" value="false"></input>
-                            <label></label>
-                          </div>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                  <div class="card card-default">
-                    <div class="card-header headcollapse" data-bs-toggle="collapse" data-bs-target="#collapse3" id="advanced_settings">
-                      <h4 class="card-title">
-                        <a>
-                          <i class="fa fa-fw fa-cogs"></i>
-                          <span data-i18n="conf_leds_layout_advanced">Advanced settings</span>
-                          <i class="fa fa-angle-down float-end" id="advanced_settings_right_icon"></i>
-                        </a>
-                      </h4>
-                    </div>
-                    <div id="collapse3" class="collapse">
-                      <div class="card-body ">
-                        <table class="table table-borderless borderless">
-                          <tbody>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_cl_hdepth" data-i18n="conf_leds_layout_cl_hleddepth">Horizontal LED depth</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_hdepth" type="number" value="8" min="1" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent">%</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_cl_vdepth" data-i18n="conf_leds_layout_cl_vleddepth">Vertical LED depth</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_vdepth" type="number" value="5" min="1" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent">%</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_cl_overlap" data-i18n="conf_leds_layout_cl_overlap">Edge Gap</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_overlap" type="number" value="0" min="0" max="200" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent">%</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_cl_edgegap" data-i18n="conf_leds_layout_cl_edgegap">Edge Gap</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_edgegap" type="number" value="0" min="0" max="50" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent">%</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_cl_ptl" data-i18n="conf_leds_layout_ptl">Point Top Left</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_ptlh" type="number" value="0" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent_h">%h</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd"></td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_ptlv" type="number" value="0" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent_v">%v</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_cl_ptr" data-i18n="conf_leds_layout_ptr">Point Top Right</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_ptrh" type="number" value="100" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent_h">%</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd"></td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_ptrv" type="number" value="0" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent_v">%</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_cl_pbr" data-i18n="conf_leds_layout_pbr">Point Bottom Right</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_pbrh" type="number" value="100" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent_h">%</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd"></td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_pbrv" type="number" value="100" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent_v">%</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_cl_pbl" data-i18n="conf_leds_layout_pbl">Point Bottom Left</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_pblh" type="number" value="0" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent_h">%</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd"></td>
-                              <td class="itd input-group">
-                                <input class="form-control ledCLconstr" id="ip_cl_pblv" type="number" value="100" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent_v">%</div>
-                              </td>
-                            </tr>
-                            <!--			<tr>
-                                    <td class="ltd">
-                                      <label class="ltdlabel" for="ip_cl_cornergap" data-i18n="conf_leds_layout_cl_cornergap">Corner Gap</label>
-                                    </td>
-                                    <td class="itd input-group">
-                                      <input class="form-control ledCLconstr " id="ip_cl_cornergap" type="number" value="0" min="0" max="50" step="1"></input>
-                                      <div class="input-group-addon" data-i18n="edt_append_percent">%</div>
-                                    </td>
-                                  </tr>
-                            -->
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="card-footer" style="text-align:right;">
-                  <button id="btn_cl_save" class="btn btn-primary"><i class="fa fa-fw fa-save"></i><span data-i18n="conf_leds_layout_button_savelay">Save layout</span></button>
-                </div>
-              </div>
-            </div>
-            <div class="accordion-item">
-              <h2 class="accordion-header" id="matrix_panel">
-                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse2" data-bs-parent="#accordion" aria-expanded="false" aria-controls="collapse2">
-                  <i class="fa fa-th fa-fw"></i><span data-i18n="conf_leds_layout_matrix">Matrix Configuration (LED wall)</span>
-                </button>
-              </h2>
-              <div id="collapse2" class="accordion-collapse collapse">
-                <div class="accordion-body">
-                  <table>
-                    <tbody>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_ma_ledshoriz" data-i18n="conf_leds_layout_ma_horiz">Horizontal</label>
-                        </td>
-                        <td class="itd input-group">
-                          <input class="form-control ledMAconstr" id="ip_ma_ledshoriz" type="number" value="1" min="1" step="1"></input>
-                          <div class="input-group-addon" data-i18n="edt_append_leds">LEDs</div>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_ma_ledsvert" data-i18n="conf_leds_layout_ma_vert">Vertical</label>
-                        </td>
-                        <td class="itd input-group">
-                          <input class="form-control ledMAconstr" id="ip_ma_ledsvert" type="number" value="1" min="1" step="1"></input>
-                          <div class="input-group-addon" data-i18n="edt_append_leds">LEDs</div>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_ma_cabling" data-i18n="conf_leds_layout_ma_cabling">Cabling</label>
-                        </td>
-                        <td class="itd">
-                          <select class="form-control ledMAconstr" id="ip_ma_cabling">
-                            <option value="snake" data-i18n="conf_leds_layout_ma_optsnake">Snake</option>
-                            <option value="parallel" data-i18n="conf_leds_layout_ma_optparallel">Parallel</option>
-                          </select>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_ma_direction" data-i18n="conf_leds_layout_ma_direction">Direction</label>
-                        </td>
-                        <td class="itd">
-                          <select class="form-control ledMAconstr" id="ip_ma_direction">
-                            <option value="horizontal" data-i18n="conf_leds_layout_ma_opthoriz">Horizontal</option>
-                            <option value="vertical" data-i18n="conf_leds_layout_ma_optvert">Vertical</option>
-                          </select>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td class="ltd">
-                          <label class="ltdlabel" for="ip_ma_start" data-i18n="conf_leds_layout_ma_position">Input</label>
-                        </td>
-                        <td class="itd">
-                          <select class="form-control ledMAconstr" id="ip_ma_start">
-                            <option value="top-left" data-i18n="conf_leds_layout_ma_opttopleft">Top left</option>
-                            <option value="top-right" data-i18n="conf_leds_layout_ma_opttopright">Top right</option>
-                            <option value="bottom-left" data-i18n="conf_leds_layout_ma_optbottomleft">Bottom left</option>
-                            <option value="bottom-right" data-i18n="conf_leds_layout_ma_optbottomright">Bottom right</option>
-                          </select>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                  <div class="card card-default">
-                    <div class="card-header headcollapse" data-bs-toggle="collapse" data-bs-target="#collapse-maadv" id="ma_advanced_settings">
-                      <h4 class="card-title">
-                        <a>
-                          <i class="fa fa-fw fa-cogs"></i>
-                          <span data-i18n="conf_leds_layout_advanced">Advanced settings</span>
-                          <i class="fa fa-angle-down float-end" id="ma_advanced_settings_right_icon"></i>
-                        </a>
-                      </h4>
-                    </div>
-                    <div id="collapse-maadv" class="collapse">
-                      <div class="card-body ">
-                        <table class="table table-borderless borderless">
-                          <tbody>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_ma_gapleft" data-i18n="conf_leds_layout_gapleft">Gap Left</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledMAconstr" id="ip_ma_gapleft" type="number" value="0" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent">%h</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_ma_gapright" data-i18n="conf_leds_layout_gapright">Gap Right</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledMAconstr" id="ip_ma_gapright" type="number" value="0" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent">%v</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_ma_gaptop" data-i18n="conf_leds_layout_gaptop">Gap Left</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledMAconstr" id="ip_ma_gaptop" type="number" value="0" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent">%h</div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td class="ltd">
-                                <label class="ltdlabel" for="ip_ma_gapbottom" data-i18n="conf_leds_layout_gapbottom">Gap Right</label>
-                              </td>
-                              <td class="itd input-group">
-                                <input class="form-control ledMAconstr" id="ip_ma_gapbottom" type="number" value="0" min="0" max="100" step="1"></input>
-                                <div class="input-group-addon" data-i18n="edt_append_percent">%v</div>
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </div>
-                <div class="card-footer" style="text-align:right;">
-                  <button id="btn_ma_save" class="btn btn-primary"><i class="fa fa-fw fa-save"></i><span data-i18n="conf_leds_layout_button_savelay">Save layout</span></button>
-                </div>
-              </div>
-            </div>
-            <div id="blacklist_panel" class="accordion-item">
-              <h2 class="accordion-header" id="blacklist_config_panel">
-                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse4" data-bs-parent="#accordion" aria-expanded="false" aria-controls="collapse4">
-                  <i class="fa fa-ban fa-fw"></i><span data-i18n="conf_leds_layout_blacklistleds_title">Blacklist LEDs</span>
-                </button>
-              </h2>
-              <div id="collapse4" class="accordion-collapse collapse">
-                <div class="accordion-body">
-                  <div id="editor_container_blacklist_conf"></div>
-                </div>
-                <div class="card-footer" style="text-align:right;">
-                  <button id="btn_bl_save" class="btn btn-primary"><i class="fa fa-fw fa-save"></i><span data-i18n="conf_leds_layout_button_savelay">Save layout</span></button>
-                </div>
-              </div>
-            </div>
-            <div id="texfield_panel" class="accordion-item">
-              <h2 class="accordion-header" id="current_config_panel">
-                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapse5" data-bs-parent="#accordion" aria-expanded="true" aria-controls="collapse5">
-                  <i class="fa fa-wrench fa-fw"></i><span data-i18n="conf_leds_layout_generatedconf">Generated/Actual LED Configuration</span>
-                </button>
-              </h2>
-              <div id="collapse5" class="accordion-collapse collapse show">
-                <div class="accordion-body">
-                  <p id="leds_wl" data-i18n="conf_leds_layout_textf1">This textfield shows by default your current loaded layout and will be overwritten if you generate a new one above. Optional you could perform further edits.</p>
-                  <div id="aceedit" style="width:100%;height:500px"></div>
-                </div>
-                <div class="card-footer">
-                  <button type="button" class="btn btn-warning" id="leds_custom_updsim"><i class="fa fa-search fa-fw"></i><span data-i18n="conf_leds_layout_button_updsim">Update preview</span></button>
-                  <button type="button" class="btn btn-primary float-end" id="leds_custom_save"><i class="fa fa-fw fa-save"></i><span data-i18n="conf_leds_layout_button_savelay">Save layout</span></button>
-                </div>
-              </div>
-            </div>
+          <div id="conf_cont_ledConfig">
           </div>
-        </div> <!-- accordion -->
+        </div>
         <div class="col-lg-6 col-md-12" id="layout_preview">
-          <div class="card card-default">
-            <div class="card-header headcollapse">
-              <h4 class="card-title">
-                <i class="fa fa-search fa-fw"></i>
-                <span data-i18n="conf_leds_layout_peview">LED Layout preview</span>
-                <a href="#" class='fullscreen-btn float-end' role="button" title="Toggle fullscreen" style="color: inherit;">
-                  <i class="fa fa-expand fa-fw"></i>
-                </a>
-              </h4>
-            </div>
-            <div class="card-body">
-              <p id="previewcreator" style="font-weight:bold"></p>
-              <p id="previewledcount" style="font-weight:bold"></p>
-              <p id="previewledpower" style="font-weight:bold"></p>
-              <div id="led_vis_help"></div>
-              <div class="col-lg-12 st_helper" style="position:relative; padding-left:0px; padding-right:0px">
-                <canvas id="image_preview" style="position:absolute; z-index:0"></canvas>
-                <div id="keystone_correction_area" style="position: absolute; z-index: 20;"></div>
-                <div id="leds_preview"></div>
-              </div>
-            </div>
-            <div class="card-footer">
-              <button type="button" class="btn btn-danger" id="leds_prev_toggle_num"><i class="fa fa-info fa-fw"></i><span data-i18n="main_ledsim_btn_togglelednumber">toggle led numbers</span></button>
-              <button type="button" class="btn btn-danger" id="leds_prev_toggle_live_video"><i class="fa fa-fw fa-television"></i><span data-i18n="main_ledsim_btn_togglelivevideo">toggle live video</span></button>
-              <button type="button" class="btn btn-danger" id="leds_prev_toggle_keystone_correction_area" style="display:none;"><i class="mdi mdi-vector-square" style="margin-right:5px;"></i><span data-i18n="conf_leds_layout_btn_keystone">toggle keystone correction</span></button>
-              <button type="button" class="btn btn-primary float-end" id="leds_prev_checklist"><i class="fa fa-info-circle fa-fw"></i><span data-i18n="conf_leds_layout_btn_checklist">show checklist</span></button>
-            </div>
+          <div id="conf_cont_layoutPreview">
           </div>
         </div>
       </div>
     </div>
-  </div>
 </div>
-
-<script type="module" src="/js/content_leds.js"></script>
+    <script type="module" src="/js/content_leds.js"></script>

@@ -1,205 +1,394 @@
 {
 	"type": "object",
+	"format": "categories",
+	"title": "conf_leds_layout_title",
+	"options": {
+		"titleHidden": true
+	},	
+	"required": true,
 	"properties": {
 		"classic": {
 			"type": "object",
+			"title": "conf_leds_layout_frame",
+			"propertyOrder": 1,
 			"required": true,
 			"properties": {
 				"top": {
 					"type": "integer",
+					"title": "conf_leds_layout_cl_top",
+					"append": "edt_append_leds",
+					"required": true,					
 					"minimum": 0,
-					"default": 1
+					"default": 1,
+					"propertyOrder": 1
 				},
 				"bottom": {
 					"type": "integer",
+					"title": "conf_leds_layout_cl_bottom",
+					"append": "edt_append_leds",
+					"required": true,					
 					"minimum": 0,
-					"default": 0
+					"default": 0,
+					"propertyOrder": 2
 				},
 				"left": {
 					"type": "integer",
+					"title": "conf_leds_layout_cl_left",
+					"append": "edt_append_leds",
+					"required": true,					
 					"minimum": 0,
-					"default": 0
+					"default": 0,
+					"propertyOrder": 3
 				},
 				"right": {
 					"type": "integer",
+					"title": "conf_leds_layout_cl_right",
+					"append": "edt_append_leds",
+					"required": true,					
 					"minimum": 0,
-					"default": 0
+					"default": 0,
+					"propertyOrder": 4
 				},
 				"glength": {
 					"type": "integer",
+					"title": "conf_leds_layout_cl_gaglength",
+					"append": "edt_append_leds",
+					"required": true,					
 					"minimum": 0,
-					"default": 0
+					"default": 0,
+					"propertyOrder": 5
 				},
 				"gpos": {
 					"type": "integer",
+					"format": "number",
+					"title": "conf_leds_layout_cl_gappos",
+					"required": true,					
 					"minimum": 0,
-					"default": 0
+					"default": 0,
+					"propertyOrder": 6
 				},
 				"position": {
 					"type": "integer",
-					"default": 0
+					"format": "number",					
+					"title": "conf_leds_layout_cl_inppos",
+					"required": true,					
+					"default": 0,
+					"propertyOrder": 7
 				},
 				"reverse": {
 					"type": "boolean",
-					"default": false
+					"format": "checkbox",
+					"title": "conf_leds_layout_cl_reversdir",
+					"required": true,					
+					"default": false,
+					"propertyOrder": 8
 				},
-				"hdepth": {
-					"type": "integer",
-					"minimum": 1,
-					"maximum": 100,
-					"default": 8
-				},
-				"vdepth": {
-					"type": "integer",
-					"minimum": 1,
-					"maximum": 100,
-					"default": 5
-				},
-				"overlap": {
-					"type": "integer",
-					"minimum": 0,
-					"default": 0
-				},
-				"edgegap": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 50,
-					"default": 0
-				},
-				"ptlh": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
-				},
-				"ptlv": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
-				},
-				"ptrh": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
-				},
-				"ptrv": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
-				},
-				"pblh": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
-				},
-				"pblv": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
-				},
-				"pbrh": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
-				},
-				"pbrv": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
+				"advanced": {
+					"type": "object",
+					"title": "conf_leds_layout_advanced",
+					"required": false,
+					"options": {
+						"collapsed": true,
+						"disable_collapse": false
+					},					
+					"properties": {
+						"hdepth": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_cl_hleddepth",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 8,
+							"append": "edt_append_percent",
+							"propertyOrder": 1
+						},
+						"vdepth": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_cl_vleddepth",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 5,
+							"append": "edt_append_percent",
+							"propertyOrder": 2
+						},
+						"overlap": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_cl_overlap",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 3
+						},
+						"edgegap": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_cl_edgegap",
+							"minimum": 0,
+							"maximum": 50,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 4
+						},
+						"ptlh": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_ptlh",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 5
+						},
+						"ptlv": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_ptlv",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 6
+						},
+						"ptrh": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_ptrh",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 7
+						},
+						"ptrv": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_ptrv",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 8
+						},
+						"pblh": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_pblh",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 9
+						},
+						"pblv": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_pblv",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 10
+						},
+						"pbrh": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_pbrh",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 11
+						},
+						"pbrv": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_pbrv",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 12
+						}
+					}
 				}
 			},
 			"additionalProperties": false
 		},
 		"matrix": {
 			"type": "object",
-			"required": true,
+			"title": "conf_leds_layout_matrix",
+			"propertyOrder": 2,
+			"required": false,
 			"properties": {
 				"ledshoriz": {
 					"type": "integer",
-					"minimum": 0,
-					"default": 0
+					"title": "conf_leds_layout_ma_opthoriz",
+					"required": true,
+					"minimum": 1,
+					"default": 1,
+					"append": "edt_append_leds",
+					"propertyOrder": 1
 				},
 				"ledsvert": {
 					"type": "integer",
-					"minimum": 0,
-					"default": 0
+					"title": "conf_leds_layout_ma_optvert",
+					"required": true,
+					"minimum": 1,
+					"default": 1,
+					"append": "edt_append_leds",
+					"propertyOrder": 2
 				},
 				"cabling": {
 					"type": "string",
-					"enum": [ "snake", "parallel" ]
+					"format": "select",
+					"title": "conf_leds_layout_ma_cabling",
+					"required": true,
+					"enum": [
+						"snake",
+						"parallel"
+					],
+					"default": "snake",
+					"options": {
+						"infoText": "conf_leds_layout_ma_cabling_expl",
+						"enum_titles": [
+							"conf_leds_layout_ma_optsnake",
+							"conf_leds_layout_ma_optparallel"
+						]
+					},
+					"propertyOrder": 3
 				},
 				"direction": {
 					"type": "string",
-					"enum": [ "horizontal", "vertical" ]
+					"format": "select",
+					"title": "conf_leds_layout_ma_direction",
+					"required": true,
+					"enum": [
+						"horizontal",
+						"vertical"
+					],
+					"default": "horizontal",
+					"options": {
+						"infoText": "conf_leds_layout_ma_direction_expl",
+						"enum_titles": [
+							"conf_leds_layout_ma_opthoriz",
+							"conf_leds_layout_ma_optvert"
+						]
+					},
+					"propertyOrder": 4
 				},
 				"start": {
 					"type": "string",
-					"enum": [ "top-left", "top-right", "bottom-left", "bottom-right" ]
+					"format": "select",
+					"title": "conf_leds_layout_ma_position",
+					"required": true,
+					"enum": [
+						"top-left",
+						"top-right",
+						"bottom-left",
+						"bottom-right"
+					],
+					"default": "top-left",
+					"options": {
+						"infoText": "conf_leds_layout_ma_position_expl",
+						"enum_titles": [
+							"conf_leds_layout_ma_opttopleft",
+							"conf_leds_layout_ma_opttopright",
+							"conf_leds_layout_ma_optbottomleft",
+							"conf_leds_layout_ma_optbottomright"
+						]
+					},
+					"propertyOrder": 5
 				},
-				"gapleft": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
-				},
-				"gapright": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
-				},
-				"gaptop": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
-				},
-				"gapbottom": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 100,
-					"default": 0
+				"advanced": {
+					"type": "object",
+					"title": "conf_leds_layout_advanced",
+					"required": false,
+					"options": {
+						"collapsed": true,
+						"disable_collapse": false
+					},
+					"propertyOrder": 6,
+					"properties": {
+						"gapleft": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_matrix_gapleft",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 1
+						},
+						"gapright": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_matrix_gapright",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 2
+						},
+						"gaptop": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_matrix_gaptop",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 3
+						},
+						"gapbottom": {
+							"type": "integer",
+							"format": "range",
+							"title": "conf_leds_layout_matrix_gapbottom",
+							"minimum": 0,
+							"maximum": 100,
+							"default": 0,
+							"append": "edt_append_percent",
+							"propertyOrder": 4
+						}
+					}
 				}
 			},
 			"additionalProperties": false
 		},
 		"ledBlacklist": {
 			"type": "array",
+			"format": "categories",
 			"title": "conf_leds_layout_blacklist_rules_title",
+			"propertyOrder": 3,
+			"required": true,
 			"uniqueItems": true,
 			"items": {
 				"type": "object",
 				"title": "conf_leds_layout_blacklist_rule_title",
 				"allowEmptyArray": true,
-				"required": true,
 				"properties": {
 					"start": {
 						"type": "integer",
-						"minimum": 0,
-						"default": 0,
 						"title": "conf_leds_layout_blacklist_start_title",
 						"required": true,
+						"minimum": 0,
+						"default": 0,
 						"propertyOrder": 1
 					},
 					"num": {
 						"type": "integer",
+						"title": "conf_leds_layout_blacklist_num_title",
+						"append": "edt_append_leds",
+						"required": true,
 						"minimum": 1,
 						"default": 1,
-						"title": "conf_leds_layout_blacklist_num_title",
-						"required": true,
 						"propertyOrder": 2
 					}
 				}
-			},
-			"propertyOrder": 1
+			}
 		}
 	},
-		"additionalProperties": true
-	}
+	"additionalProperties": true
+}

@@ -69,6 +69,54 @@ function countNumericDecimals(value) {
   return dotIndex === -1 ? 0 : str.length - dotIndex - 1;
 }
 
+function cloneJsonEditorValue(value) {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (typeof structuredClone === 'function') {
+    return structuredClone(value);
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneJsonEditorValue(item));
+  }
+
+  if (value != null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, cloneJsonEditorValue(item)])
+    );
+  }
+
+  return value;
+}
+
+function isJsonEditorPlainObject(value) {
+  return value != null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function mergeJsonEditorStartValues(defaultValue, overrideValue) {
+  if (overrideValue === undefined) {
+    return cloneJsonEditorValue(defaultValue);
+  }
+
+  if (defaultValue === undefined) {
+    return cloneJsonEditorValue(overrideValue);
+  }
+
+  if (!isJsonEditorPlainObject(defaultValue) || !isJsonEditorPlainObject(overrideValue)) {
+    return cloneJsonEditorValue(overrideValue);
+  }
+
+  const mergedValue = cloneJsonEditorValue(defaultValue);
+
+  Object.entries(overrideValue).forEach(([key, value]) => {
+    mergedValue[key] = mergeJsonEditorStartValues(mergedValue[key], value);
+  });
+
+  return mergedValue;
+}
+
 function createPrecisionNormalizer(...values) {
   const precision = Math.max(...values.map((value) => countNumericDecimals(value)));
   const scale = 10 ** Math.min(precision, 12);
@@ -657,18 +705,46 @@ function createJsonEditor(container, schema, setconfig, useCard, options = undef
   const hasOptionsObject = options != null && typeof options === 'object' && !Array.isArray(options);
   const arrayre = hasOptionsObject ? options.arrayre : options;
   const startvalOverride = hasOptionsObject ? options.startval : undefined;
+
+  console.log(`createJsonEditor called with container: '${container}', schema keys: ${Object.keys(schema)}, setconfig: ${setconfig}, useCard: ${useCard}, options:`, options);
+  console.log("startvalOverride", startvalOverride);
   const disableArrayReorder = arrayre === undefined ? true : arrayre;
 
-  const defaultStartval = setconfig && globalThis.serverConfig
+  console.log(`Creating JSON Editor with config`);
+
+  const configStartVal = setconfig && globalThis.serverConfig
     ? Object.keys(schema).reduce((values, key) => {
+
+      console.log(`Checking schema key '${key}' against serverConfig:`, globalThis.serverConfig[key]);
       if (Object.hasOwn(globalThis.serverConfig, key)) {
         values[key] = globalThis.serverConfig[key];
+        console.log(`Creating JSON Editor with config:`, globalThis.serverConfig[key]);
       }
       return values;
     }, {})
     : undefined;
 
-  const startval = startvalOverride === undefined ? defaultStartval : startvalOverride;
+  console.log('Default start value for editor:', configStartVal);
+  console.log('startvalOverride:', startvalOverride);
+  console.log('setconfig:', setconfig);
+
+  let startval;
+
+  if (setconfig) {
+    if (startvalOverride === undefined) {
+      // No start value override provided, use configuration directly
+      startval = cloneJsonEditorValue(configStartVal);
+    }
+    else {
+      // Use the configuration and overlay it with the provided startval, allowing for partial overrides while retaining config values
+      startval = mergeJsonEditorStartValues(configStartVal, startvalOverride);
+    }
+  } // If not setconfig, let the editor use defaults per schema
+
+  console.log(`Creating JSON Editor in container '${container}' with schema keys:`, Object.keys(schema));
+  console.log('Options provided for editor creation:', options);
+  console.log('Schema:', schema);
+  console.log('Start value for editor:', startval);
 
   let editor = new JE(document.getElementById(container),
     {
@@ -682,15 +758,42 @@ function createJsonEditor(container, schema, setconfig, useCard, options = undef
       no_additional_properties: true,
       disable_array_delete_all_rows: true,
       disable_array_delete_last_row: true,
+      prompt_before_delete: false,
       schema: {
         options: { titleHidden: true },
         properties: schema
       },
-      startval
+      ...(startval !== undefined && { startval })
+      //,required_by_default: true
     });
 
   const applyCardLayout = () => {
-    $('#' + container + ' .je-object__title, #' + container + ' .je-object__controls').remove();
+    const root = $('#' + container);
+    const rootContainerElement = root.find('[data-schemapath="root"].je-object__container').first();
+    if (!rootContainerElement.length) {
+      return;
+    }
+
+    rootContainerElement.children('.je-object__title').first().remove();
+    rootContainerElement.children('.je-object__controls').first().remove();
+    rootContainerElement.children('div[style*="display: none"]').first().remove();
+
+    const firstSchemaKey = Object.keys(schema)[0];
+    if (!firstSchemaKey) {
+      return;
+    }
+
+    const topSchemaContainerElement = rootContainerElement
+      .find('[data-schemapath="root.' + firstSchemaKey + '"].je-object__container')
+      .first();
+
+    if (!topSchemaContainerElement.length) {
+      return;
+    }
+
+    topSchemaContainerElement.children('.je-object__title').first().remove();
+    topSchemaContainerElement.children('.je-object__controls').first().remove();
+    topSchemaContainerElement.children('div[style*="display: none"]').first().remove();
   };
 
   if (useCard) {

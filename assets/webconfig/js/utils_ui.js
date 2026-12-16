@@ -127,12 +127,15 @@ function getCurrentInstanceName() {
   return getInstanceName(instanceId);
 }
 
+
 function instanceSwitch(inst) {
   const instanceID = Number(inst);
-  requestInstanceSwitch(instanceID)
+  requestInstanceSwitch(instanceID);
   globalThis.currentHyperionInstance = instanceID;
   globalThis.currentHyperionInstanceName = getInstanceName(instanceID);
-  setStorage('lastSelectedInstance', instanceID)
+  setStorage('lastSelectedInstance', instanceID);
+
+  $(globalThis.hyperion).trigger({ type: "instance-switched" });
 }
 
 function updateHyperionInstanceListing() {
@@ -187,8 +190,7 @@ function updateHyperionInstanceListing() {
 }
 
 function updateUiOnInstance(inst) {
-
-  globalThis.currentHyperionInstance = inst;
+  const changed = globalThis.currentHyperionInstance !== inst;  globalThis.currentHyperionInstance = inst;
   if (inst === null) {
     //No instance defined, hide all instance related menue items
     $("#MenuItemLedInstances").closest("li").hide();
@@ -222,6 +224,10 @@ function updateUiOnInstance(inst) {
     } else {
       $("#MenuItemRemoteControl, #MenuItemEffectsConfig, #NavMenuWizards, #btn_open_ledsim, #btn_streamer").hide();
     }
+  }
+
+  if (changed) {
+    $(globalThis.hyperion).trigger({ type: "instance-switched" });
   }
 }
 

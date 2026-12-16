@@ -13,6 +13,7 @@
     "hardwareLedCount": {
       "type": "integer",
       "title": "edt_dev_general_hardwareLedCount_title",
+			"append": "edt_append_leds",      
       "minimum": 1,
       "default": 1,
       "options": {
@@ -22,6 +23,7 @@
     },
     "colorOrder": {
       "type": "string",
+      "format": "select",
       "title": "edt_dev_general_colorOrder_title",
       "enum": [ "rgb", "bgr", "rbg", "brg", "gbr", "grb" ],
       "default": "rgb",
@@ -47,6 +49,7 @@
     },
     "enableAttempts": {
       "type": "integer",
+      "format": "range",
       "title": "edt_dev_general_enableAttempts_title",
       "minimum": 0,
       "maximum": 120,
@@ -60,6 +63,7 @@
     },
     "enableAttemptsInterval": {
       "type": "integer",
+      "format": "range",
       "title": "edt_dev_general_enableAttemptsInterval_title",
       "minimum": 5,
       "maximum": 120,

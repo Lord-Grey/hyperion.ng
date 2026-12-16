@@ -238,7 +238,8 @@ const ledLayout = (() => {
     },
 
     getBlackListLeds: function (nonBlacklistLedArray, blackList) {
-      let blacklistedLedArray = [...nonBlacklistLedArray];
+      // Work on a copy: the caller's array stays untouched, so removing a rule restores the LEDs
+      const blacklistedLedArray = nonBlacklistLedArray.map((led) => ({ ...led }));
 
       if (blackList && blackList.length > 0) {
         const layoutSize = blacklistedLedArray.length;
