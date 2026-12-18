@@ -190,7 +190,7 @@ function updateHyperionInstanceListing() {
 }
 
 function updateUiOnInstance(inst) {
-  const changed = globalThis.currentHyperionInstance !== inst;  globalThis.currentHyperionInstance = inst;
+  const changed = globalThis.currentHyperionInstance !== inst; globalThis.currentHyperionInstance = inst;
   if (inst === null) {
     //No instance defined, hide all instance related menue items
     $("#MenuItemLedInstances").closest("li").hide();
@@ -377,38 +377,43 @@ function setupDialogContent(type, header, message) {
       $('#id_footer_rename').append('<button type="button" class="btn btn-danger" data-bs-dismiss="modal"><i class="fa fa-fw fa-close"></i>' + $.i18n('general_btn_cancel') + '</button>');
     },
     changePassword: () => {
-      $('#id_body_rename').html('<i style="margin-bottom:20px" class="fa fa-key modal-icon-edit"><br>');
-      $('#id_body_rename').append('<h4>' + header + '</h4><br>');
-      $('#id_body_rename').append('<form id="changePasswordForm"; return false;">');
-      $('#changePasswordForm').append(
-        '<div class="row">' +
-        '<div class="col-md-4"><p class="text-start">' + $.i18n('infoDialog_username_text') + '</p></div>' +
+      const $body = $('#id_body_rename');
+      const $form = $('<form>', { id: 'changePasswordForm' });
+
+      $body.html(
+        '<i class="fa fa-key modal-icon-edit mb-3 d-inline-block"></i>' +
+        '<h4 class="mb-3">' + header + '</h4>'
+      );
+
+      $form.append(
+        '<div class="row align-items-center mb-3">' +
+        '<div class="col-md-4"><label for="username" class="col-form-label text-start d-block mb-0">' + $.i18n('infoDialog_username_text') + '</label></div>' +
         '<div class="col-md-8"><input class="form-control" id="username" type="text" value="Hyperion" disabled autocomplete="username"></div>' +
-        '</div><br>'
-      );
-      $('#changePasswordForm').append(
-        '<div class="row">' +
-        '<div class="col-md-4"><p class="text-start">' + $.i18n('infoDialog_password_current_text') + '</p></div>' +
+        '</div>' +
+        '<div class="row align-items-center mb-3">' +
+        '<div class="col-md-4"><label for="current-password" class="col-form-label text-start d-block mb-0">' + $.i18n('infoDialog_password_current_text') + '</label></div>' +
         '<div class="col-md-8"><input class="form-control" id="current-password" placeholder="Old" type="password" autocomplete="current-password"></div>' +
-        '</div><br>'
-      );
-      $('#changePasswordForm').append(
-        '<div class="row">' +
-        '<div class="col-md-4"><p class="text-start">' + $.i18n('infoDialog_password_new_text') + '</p></div>' +
+        '</div>' +
+        '<div class="row align-items-center mb-3">' +
+        '<div class="col-md-4"><label for="new-password" class="col-form-label text-start d-block mb-0">' + $.i18n('infoDialog_password_new_text') + '</label></div>' +
         '<div class="col-md-8"><input class="form-control" id="new-password" placeholder="New" type="password" autocomplete="new-password"></div>' +
-        '</div>'
+        '</div>' +
+        '<div class="alert alert-info mt-3 mb-0"><span>' + $.i18n('infoDialog_password_minimum_length') + '</span></div>'
       );
-      $('#changePasswordForm').append(
-        '<div class="alert alert-info"><span>' + $.i18n('infoDialog_password_minimum_length') + '</span></div>'
-      );
-      $('#changePasswordForm').append('</form>');
+
+      $form.on('submit', (e) => {
+        e.preventDefault();
+      });
+
+      $body.append($form);
+
       $('#id_footer_rename').html(
         '<button type="submit" form="changePasswordForm" id="id_btn_ok" class="btn btn-success" data-bs-dismiss="modal" disabled>' +
-        '<i class="fa fa-fw fa-save"></i>' + $.i18n('general_btn_ok') + '</button>'
-      );
-      $('#id_footer_rename').append(
+        '<i class="fa fa-fw fa-save me-1"></i>' + $.i18n('general_btn_ok') +
+        '</button>' +
         '<button type="button" class="btn btn-danger" data-bs-dismiss="modal">' +
-        '<i class="fa fa-fw fa-close"></i>' + $.i18n('general_btn_cancel') + '</button>'
+        '<i class="fa fa-fw fa-close me-1"></i>' + $.i18n('general_btn_cancel') +
+        '</button>'
       );
     },
     checklist: () => {
@@ -475,6 +480,7 @@ function showInfoDialog(type, header = "", message = "", details = []) {
     });
     modal.show();
   }
+  
 }
 
 function createHintH(type, text, container) {
@@ -486,12 +492,10 @@ function createHintH(type, text, container) {
   }
 
   // Prepend the formatted hint to the container
-  $('#' + container).prepend(
-    '<div class="' + tclass + '">' +
-    '<h4 style="font-size:16px">' + text + '</h4>' +
-    '<hr/>' +
-    '</div>'
-  );
+  $('#' + container).prepend(`
+            <div class="${tclass}" style="margin-top:0px">
+      <h4 style="font-size:16px">${text}</h4>
+    </div>`);
 }
 
 function createHint(type, text, container, buttonid) {
@@ -700,7 +704,7 @@ function showNotification(type, message, title = "", addhtml = "") {
   const iconClass = typeIcons[type] || typeIcons.info;
 
   const toastEl = document.createElement('div');
-  toastEl.className = `toast bg-${type}-subtle text-${type}-emphasis border border-${type}-subtle mb-2`;
+  toastEl.className = `toast text-${type}-emphasis border border-${type}-subtle mb-2`;
   toastEl.setAttribute('role', 'alert');
   toastEl.setAttribute('aria-live', 'assertive');
   toastEl.setAttribute('aria-atomic', 'true');
@@ -943,7 +947,7 @@ function createRow(id) {
   return el;
 }
 
-function createOptPanel(phicon, phead, bodyid, footerid, css, panelId, type = 'card-default', containerClass = '') {
+function createOptPanel(phicon, phead, bodyid, footerid, css, panelId, type = '', containerClass = '') {
   phead = '<i class="fa ' + phicon + ' fa-fw"></i>' + phead;
 
   let pfooter = document.createElement('button');
@@ -1087,7 +1091,7 @@ function createPanelInternal(options) {
     bodyid,
     css,
     panelId,
-    type = 'card-default',
+    type = '',
     containerClass = ''
   } = options;
 
@@ -1101,14 +1105,15 @@ function createPanelInternal(options) {
     cont.className = containerClass;
   }
 
-  card.className = `card ${type}`;
+  // Only add `type` if provided (avoids trailing whitespace)
+  card.className = type ? `card ${type}` : 'card';
   if (panelId) {
-    card.setAttribute("id", panelId);
+    card.setAttribute('id', panelId);
   }
 
-  cardHeader.className = `card-header ${css || ''}`;
+  cardHeader.className = css ? `card-header ${css}` : 'card-header';
   cardBody.className = 'card-body';
-  cardFooter.className = 'card-footer';
+  cardFooter.className = 'card-footer text-end';
 
   if (typeof head === 'string') {
     cardHeader.innerHTML = head;
@@ -1117,8 +1122,7 @@ function createPanelInternal(options) {
   }
 
   if (bodyid) {
-    cardFooter.style.textAlign = 'right';
-    cardBody.setAttribute("id", bodyid);
+    cardBody.setAttribute('id', bodyid);
   }
 
   if (body) {
@@ -1141,7 +1145,6 @@ function createPanelInternal(options) {
   card.appendChild(cardBody);
 
   if (footer) {
-    cardFooter.style.textAlign = "right";
     card.appendChild(cardFooter);
   }
 
@@ -1150,23 +1153,23 @@ function createPanelInternal(options) {
   return cont;
 }
 
-function createPanelWide(head, body, footer, bodyid, css, panelId, type = 'card-default') {
+function createPanelWide(head, body, footer, bodyid, css, panelId, type = '') {
   return createPanelInternal({ head, body, footer, bodyid, css, panelId, type });
 }
 
-function createPanel(head, body, footer, bodyid, css, panelId, type = 'card-default', containerClass = 'col-lg-6') {
+function createPanel(head, body, footer, bodyid, css, panelId, type = '', containerClass = 'col-lg-6') {
   return createPanelInternal({ head, body, footer, bodyid, css, panelId, type, containerClass });
 }
 
-function resolvePanelStyle(panelStyle = 'card-default') {
+function resolvePanelStyle(panelStyle = '') {
   if (!panelStyle || panelStyle === 'card-default') {
-    return { css: '', type: 'card-default' };
+    return { css: '' };
   }
 
-  return { css: panelStyle, type: 'card-default' };
+  return { css: panelStyle };
 }
 
-function createSection(id, titleKey, schemaProps, icon, introTitleKey, helpPanelId = null, panelType = 'card-default', containerClass = 'col-lg-6') {
+function createSection(id, titleKey, schemaProps, icon, introTitleKey, helpPanelId = null, panelType = '', containerClass = 'col-lg-6') {
   const containerId = `conf_cont_${id}`;
   const bodyContainerId = `editor_body_${id}`;
   const editorContainerId = `editor_container_${id}`;
@@ -1186,7 +1189,7 @@ function createSection(id, titleKey, schemaProps, icon, introTitleKey, helpPanel
   }
 
   if (globalThis.showOptHelp && introTitleKey) {
-      createHint("intro", $.i18n(introTitleKey), bodyContainerId);
+    createHint('intro', $.i18n(introTitleKey), bodyContainerId);
   }
 
   $(`#${bodyContainerId}`).append(`<div id="${editorContainerId}"></div>`);
@@ -1196,7 +1199,7 @@ function createSystemSection(id, titleKey, schemaProps, icon, introTitleKey, hel
   return createSection(id, titleKey, schemaProps, icon, introTitleKey, helpPanelId, 'card-system');
 }
 
-function appendPanel(id, titleKey, icon, panelType = 'card-default') {
+function appendPanel(id, titleKey, icon, panelType = '') {
   const containerId = `conf_cont_${id}`;
   const bodyContainerId = `editor_body_${id}`;
   const { css, type } = resolvePanelStyle(panelType);
@@ -1210,7 +1213,6 @@ function appendPanel(id, titleKey, icon, panelType = 'card-default') {
 function appendSystemPanel(id, titleKey, icon) {
   return appendPanel(id, titleKey, icon, 'card-system');
 }
-
 
 function createSelGroup(group) {
   const el = document.createElement('optgroup');

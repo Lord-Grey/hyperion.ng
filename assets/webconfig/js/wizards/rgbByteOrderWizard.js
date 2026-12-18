@@ -120,15 +120,11 @@ const rgbByteOrderWizard = (() => {
       $('#wizp2_body').append('<table class="table table-borderless borderless" style="width:200px"><tbody><tr><td class="ltd"><label>' + $.i18n('wiz_rgb_qrend') + '</label></td><td class="itd"><select id="wiz_r_select" class="form-control wselect"></select></td></tr><tr><td class="ltd"><label>' + $.i18n('wiz_rgb_qgend') + '</label></td><td class="itd"><select id="wiz_g_select" class="form-control wselect"></select></td></tr></tbody></table>');
       $('#wizp2_footer').html('<button type="button" class="btn btn-primary" id="btn_wiz_save"><i class="fa fa-fw fa-save"></i>' + $.i18n('general_btn_save') + '</button><button type="button" class="btn btn-primary" id="btn_wiz_checkok" style="display:none" data-bs-dismiss="modal"><i class="fa fa-fw fa-check"></i>' + $.i18n('general_btn_ok') + '</button><button type="button" class="btn btn-danger" id="btn_wiz_abort"><i class="fa fa-fw fa-close"></i>' + $.i18n('general_btn_cancel') + '</button>');
 
-      if (getStorage("darkMode") == "on")
+      if (getStorage("darkMode") == "on") {
         $('#wizard_logo').attr("src", 'img/hyperion/logo_negativ.png');
+      }
 
-      //open modal
-      $("#wizard_modal").modal({
-        backdrop: "static",
-        keyboard: false,
-        show: true
-      });
+      showWizardModal(); // defined in wizard.js
 
       //listen for continue
       $('#btn_wiz_cont').off().on('click', function () {

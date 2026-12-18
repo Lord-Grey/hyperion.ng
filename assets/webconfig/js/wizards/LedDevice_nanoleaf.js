@@ -75,11 +75,7 @@ const nanoleafWizard = (() => {
         $('#wizard_logo').attr("src", 'img/hyperion/logo_negativ.png');
       }
 
-      $("#wizard_modal").modal({
-        backdrop: "static",
-        keyboard: false,
-        show: true
-      });
+      showWizardModal(); // defined in wizard.js
 
       $('#btn_wiz_cont').off().on('click', function () {
         createNanoleafUserAuthorization();

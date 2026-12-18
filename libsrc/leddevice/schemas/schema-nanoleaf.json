@@ -35,16 +35,6 @@
       },
       "propertyOrder": 3
     },
-    "tokenGenerationButton": {
-      "title": "edt_dev_auth_key_generation_title",
-      "format": "button",
-      "options": {
-        "button": {
-          "action": "generateToken"
-        }
-      },
-      "propertyOrder": 4
-    },
     "restoreOriginalState": {
       "type": "boolean",
       "format": "checkbox",

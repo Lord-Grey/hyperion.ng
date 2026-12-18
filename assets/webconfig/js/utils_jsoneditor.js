@@ -185,6 +185,29 @@ function showInputOptions(path, elements, state) {
   for (const element of elements) {
     $('[data-schemapath="' + path + '.' + element + '"]').toggle(state);
   }
+
+  updateSectionVisibility(path);
+}
+
+// Hide a whole section (including its title / card header) when none of its direct properties is visible,
+// and show it again as soon as one is. Only applies to top level sections like "root.generalOptions".
+function updateSectionVisibility(sectionPath) {
+  if (sectionPath.split('.').length !== 2) {
+    return;
+  }
+
+  const prefix = sectionPath + '.';
+  const rows = $('[data-schemapath^="' + prefix + '"]').filter(function () {
+    // direct children only: "root.section.property", not "root.section.property.nested"
+    return !this.getAttribute('data-schemapath').slice(prefix.length).includes('.');
+  });
+
+  if (rows.length === 0) {
+    return;
+  }
+
+  const anyVisible = rows.toArray().some((row) => row.style.display !== 'none');
+  $('[data-schemapath="' + sectionPath + '"]').toggle(anyVisible);
 }
 
 function showInputOptionForItem(editor, path, item, state) {
@@ -295,11 +318,13 @@ function ensureJsonEditorDefaultsConfigured() {
   JE.defaults.__hyperion_defaults_configured = true;
 
   JE.defaults.translateProperty = function (key, variables) {
-    let text;
-    if (key !== null) {
-      text = $.i18n(key, variables);
+    // json-editor also calls this for entries that do not exist, e.g. when options.enum_titles has fewer entries
+    // than enum (it passes undefined). $.i18n() without a key returns the i18n object itself, which would be shown
+    // as "[object Object]". Return nothing instead, so json-editor falls back to the raw enum value.
+    if (key === undefined || key === null) {
+      return undefined;
     }
-    return text;
+    return $.i18n(key, variables);
   };
 
   const createAppendEditor = (BaseEditor, { integer }) => class extends BaseEditor {
@@ -732,8 +757,12 @@ function createJsonEditor(container, schema, setconfig, useCard, options = undef
 
   if (setconfig) {
     if (startvalOverride === undefined) {
-      // No start value override provided, use configuration directly
-      startval = cloneJsonEditorValue(configStartVal);
+      // No start value override provided, use configuration directly.
+      // An empty object must not be passed on: json-editor would treat it as "no values" and remove every
+      // property that is not marked `required: true` (e.g. when none of the schema keys exist in serverConfig).
+      startval = (configStartVal && Object.keys(configStartVal).length > 0)
+        ? cloneJsonEditorValue(configStartVal)
+        : undefined;
     }
     else {
       // Use the configuration and overlay it with the provided startval, allowing for partial overrides while retaining config values
@@ -758,7 +787,6 @@ function createJsonEditor(container, schema, setconfig, useCard, options = undef
       no_additional_properties: true,
       disable_array_delete_all_rows: true,
       disable_array_delete_last_row: true,
-      prompt_before_delete: false,
       schema: {
         options: { titleHidden: true },
         properties: schema

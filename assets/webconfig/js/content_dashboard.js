@@ -50,7 +50,7 @@ function createSwitchHtml(id, isChecked, isDisabled) {
 
 function createInstanceHeaderHtml(instanceButtonHtml) {
     return `
-    <div class="card card-default">
+    <div class="card">
       <div class="card-header card-instance">
         <div class="dropdown">
           <button class="btn dropdown-toggle bg-transparent border-0 p-0 text-start" id="active_instance_dropdown"

@@ -253,11 +253,11 @@ const atmoorbWizard = (() => {
         + $.i18n('general_btn_save') + '</button><buttowindow.serverConfig.device = d;n type="button" class="btn btn-danger" id="btn_wiz_abort"><i class="fa fa-fw fa-close"></i>'
         + $.i18n('general_btn_cancel') + '</button>');
 
-      if (getStorage("darkMode") == "on")
+      if (getStorage("darkMode") == "on") {
         $('#wizard_logo').attr("src", 'img/hyperion/logo_negativ.png');
+      }
 
-      //open modal
-      $("#wizard_modal").modal({ backdrop: "static", keyboard: false, show: true });
+      showWizardModal(); // defined in wizard.js
 
       //listen for continue
       $('#btn_wiz_cont').off().on('click', function () {

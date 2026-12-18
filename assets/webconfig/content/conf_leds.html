@@ -9,12 +9,12 @@
   <h3 class="page-header"><i class="mdi mdi-lightbulb-on fa-fw"></i><span data-i18n="main_menu_leds_conf_token">LED
       Hardware</span></h3>
 
-  <div class="card card-default" style="border:0;">
+  <div class="card border-0 mb-3">
     <div class="card-header card-instance">
       <div class="dropdown">
         <a id="active_instance_dropdown" class="dropdown-toggle" data-bs-toggle="dropdown" href="#"
           style="text-decoration:none;display:flex;align-items:center;">
-          <span class="mdi mdi-lightbulb-group" style="margin-right:5px;"></span>
+          <span class="mdi mdi-lightbulb-group me-1""></span>
           <div id="active_instance_friendly_name"></div>
         </a>
         <ul id="hyp_inst_listing" class="dropdown-menu" style="cursor:pointer;"></ul>
@@ -30,16 +30,16 @@
   </ul>
 
   <div class="tab-content">
-    <div id="menu_controller" class="tab-pane fade show active" style="padding-top:10px">
+    <div id="menu_controller" class="tab-pane fade show active pt-2">
       <div class="row">
         <div class="col-lg-12" id="leddevice_intro"></div>
         <div class="col-lg-6">
-          <div class="card card-default">
-            <div class="card-header form-group">
-              <label for="leddevices" class="card-title" data-i18n="conf_leds_contr_label_contrtype">Controller
-                type:</label>
-              <select id="leddevices" class="form-control"
-                style="color:black;width:auto;margin-left:10px;display:inline-block"></select>
+          <div class="card">
+            <div class="card-header d-flex align-items-center">
+              <label for="leddevices" class="card-title mb-0" data-i18n="conf_leds_contr_label_contrtype">
+                Controller type:
+              </label>
+              <select id="leddevices" class="form-select w-auto ms-2"></select>
             </div>
 
             <div class="card-body">
@@ -88,5 +88,5 @@
         </div>
       </div>
     </div>
-</div>
-    <script type="module" src="/js/content_leds.js"></script>
+  </div>
+  <script type="module" src="/js/content_leds.js"></script>

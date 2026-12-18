@@ -74,7 +74,7 @@ $(document).ready(function () {
 
   function setupColorEditor() {
 
-    createSection('colorEffects', $.i18n("remote_color_label"), '', 'fa-wifi', 'remote_color_intro', {}, 'card-default', '');
+    createSection('colorEffects', $.i18n("remote_color_label"), '', 'fa-wifi', 'remote_color_intro', {}, '', '');
     const colorEffectsSubmitButton = document.getElementById('btn_submit_colorEffects');
     if (colorEffectsSubmitButton) {
       colorEffectsSubmitButton.dataset.i18n = 'remote_color_button_reset';
@@ -556,7 +556,7 @@ $(document).ready(function () {
 
   function setupImageProcessingEditor() {
 
-    createSection('imageProcessing', $.i18n("remote_maptype_label"), '', 'fa-wifi', 'remote_maptype_intro', {}, 'card-default', '');
+    createSection('imageProcessing', $.i18n("remote_maptype_label"), '', 'fa-wifi', 'remote_maptype_intro', {}, '', '');
 
     const imageProcessingSubmitButton = document.getElementById('btn_submit_imageProcessing');
     const imageProcessingDefaultsButtonId = 'btn_submit_imageProcessingDefaults';
@@ -680,7 +680,7 @@ $(document).ready(function () {
 
   function setupChannelAdjustmentEditor() {
 
-    createSection('channelAdjustment', $.i18n("remote_adjustment_label"), '', 'fa-wifi', 'remote_adjustment_intro', {}, 'card-default', '');
+    createSection('channelAdjustment', $.i18n("remote_adjustment_label"), '', 'fa-wifi', 'remote_adjustment_intro', {}, '', '');
 
     const channelAdjustmentSubmitButton = document.getElementById('btn_submit_channelAdjustment');
     const channelAdjustmentDefaultsButtonId = 'btn_submit_channelAdjustmentDefaults';
@@ -841,7 +841,7 @@ $(document).ready(function () {
   }
 
   function setupSourceSelection() {
-    createSection('sourceSelection', $.i18n("remote_input_label"), '', 'fa-wifi', 'remote_input_intro', {}, 'card-default', '');
+    createSection('sourceSelection', $.i18n("remote_input_label"), '', 'fa-wifi', 'remote_input_intro', {}, '', '');
     createBootstrapTable('sourceSelectionTableHead', 'sourceSelectionTableBody', 'editor_body_sourceSelection', {
       borderless: true,
       tableClasses: ['w-100'],

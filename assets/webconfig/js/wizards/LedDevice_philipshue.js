@@ -996,12 +996,7 @@ const philipshueWizard = (() => {
       if (getStorage("darkMode") == "on")
         $('#wizard_logo').attr("src", 'img/hyperion/logo_negativ.png');
 
-      //open modal
-      $("#wizard_modal").modal({
-        backdrop: "static",
-        keyboard: false,
-        show: true
-      });
+      showWizardModal(); // defined in wizard.js
 
       //listen for continue
       $('#btn_wiz_cont').off().on('click', function () {
