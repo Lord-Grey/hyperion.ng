@@ -82,19 +82,7 @@
 			"cropRight": 0,
 			"cropTop": 0,
 			"cropBottom": 0,
-			"redSignalThreshold": 0,
-			"greenSignalThreshold": 100,
-			"blueSignalThreshold": 0,
-			"signalDetection": false,
-			"noSignalCounterThreshold": 200,
-			"sDVOffsetMin": 0.1,
-			"sDVOffsetMax": 0.9,
-			"sDHOffsetMin": 0.4,
-			"sDHOffsetMax": 0.46,
-			"hardware_brightness": 0,
-			"hardware_contrast": 0,
-			"hardware_saturation": 0,
-			"hardware_hue": 0
+			"signalDetection": false
 		},
 		"jsonServer": {
 			"port": 19444
@@ -244,7 +232,7 @@
 					"gapbottom": 0
 				}
 			},
-			"ledBlacklist" : []
+			"ledBlacklist": []
 		},
 		"leds": [
 			{

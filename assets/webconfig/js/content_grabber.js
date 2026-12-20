@@ -128,6 +128,8 @@ $(document).ready(function () {
     }
 
     if (editor.validate().length) {
+        const errors = editor.validate();
+        console.log("Validation errors in video editor", errors);
       $('#btn_submit_videograbber').prop('disabled', true);
     }
     else {

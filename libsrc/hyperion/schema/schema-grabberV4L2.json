@@ -19,13 +19,8 @@
 		"available_devices": {
 			"type": "string",
 			"title": "edt_conf_grabber_discovered_title",
-			"enum": [
-				"NONE"
-			],
+			"default": "edt_conf_grabber_discovery_inprogress",			
 			"options": {
-				"enum_titles": [
-					"edt_conf_grabber_discovery_inprogress"
-				],
 				"infoText": "edt_conf_grabber_discovered_expl"
 			},
 			"required": false,
@@ -199,7 +194,7 @@
 			"format": "number",
 			"title": "edt_conf_v4l2_hardware_brightness_title",
 			"default": 0,
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 16,
 			"options": {
@@ -211,7 +206,7 @@
 			"format": "number",
 			"title": "edt_conf_v4l2_hardware_contrast_title",
 			"default": 0,
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 17,
 			"options": {
@@ -223,7 +218,7 @@
 			"format": "number",
 			"title": "edt_conf_v4l2_hardware_saturation_title",
 			"default": 0,
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 18,
 			"options": {
@@ -235,7 +230,7 @@
 			"format": "number",
 			"title": "edt_conf_v4l2_hardware_hue_title",
 			"default": 0,
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 19,
 			"options": {
@@ -321,7 +316,7 @@
 				"infoText": "edt_conf_v4l2_redSignalThreshold_expl"
 			},
 			"access": "expert",
-			"required": true,
+			"required": false,
 			"propertyOrder": 25
 		},
 		"greenSignalThreshold": {
@@ -338,7 +333,7 @@
 				},
 				"infoText": "edt_conf_v4l2_greenSignalThreshold_expl"
 			},
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 26
 		},
@@ -356,7 +351,7 @@
 				},
 				"infoText": "edt_conf_v4l2_blueSignalThreshold_expl"
 			},
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 27
 		},
@@ -373,7 +368,7 @@
 				},
 				"infoText": "edt_conf_v4l2_noSignalCounterThreshold_expl"
 			},
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 28
 		},
@@ -391,7 +386,7 @@
 				},
 				"infoText": "edt_conf_v4l2_sDVOffsetMin_expl"
 			},
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 29
 		},
@@ -409,7 +404,7 @@
 				},
 				"infoText": "edt_conf_v4l2_sDVOffsetMax_expl"
 			},
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 30
 		},
@@ -427,7 +422,7 @@
 				},
 				"infoText": "edt_conf_v4l2_sDHOffsetMin_expl"
 			},
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 31
 		},
@@ -445,7 +440,7 @@
 				},
 				"infoText": "edt_conf_v4l2_sDHOffsetMax_expl"
 			},
-			"required": true,
+			"required": false,
 			"access": "expert",
 			"propertyOrder": 32
 		}
