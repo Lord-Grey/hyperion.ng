@@ -345,7 +345,20 @@ $(document).ready(function () {
 
     const configBackup = await requestServerConfig.async();
     if (configBackup.success) {
-      download(JSON.stringify(configBackup.info, null, "\t"), `HyperionBackup-${timestamp}_v${globalThis.currentVersion}.json`, "application/json");
+      const filename = `HyperionBackup-${timestamp}_v${globalThis.currentVersion}.json`;
+      const blob = new Blob(
+        [JSON.stringify(configBackup.info, null, '\t')],
+        { type: 'application/json' }
+      );
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+
+      a.href = url;
+      a.download = filename;
+      a.click();
+
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   });
 
