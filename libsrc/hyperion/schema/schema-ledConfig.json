@@ -305,7 +305,7 @@
 				"advanced": {
 					"type": "object",
 					"title": "conf_leds_layout_advanced",
-					"required": false,
+					"required": true,
 					"options": {
 						"collapsed": true,
 						"disable_collapse": false
@@ -315,7 +315,7 @@
 						"gapleft": {
 							"type": "integer",
 							"format": "range",
-							"title": "conf_leds_layout_matrix_gapleft",
+							"title": "conf_leds_layout_ma_gapleft",
 							"minimum": 0,
 							"maximum": 100,
 							"default": 0,
@@ -325,7 +325,7 @@
 						"gapright": {
 							"type": "integer",
 							"format": "range",
-							"title": "conf_leds_layout_matrix_gapright",
+							"title": "conf_leds_layout_ma_gapright",
 							"minimum": 0,
 							"maximum": 100,
 							"default": 0,
@@ -335,7 +335,7 @@
 						"gaptop": {
 							"type": "integer",
 							"format": "range",
-							"title": "conf_leds_layout_matrix_gaptop",
+							"title": "conf_leds_layout_ma_gaptop",
 							"minimum": 0,
 							"maximum": 100,
 							"default": 0,
@@ -345,7 +345,7 @@
 						"gapbottom": {
 							"type": "integer",
 							"format": "range",
-							"title": "conf_leds_layout_matrix_gapbottom",
+							"title": "conf_leds_layout_ma_gapbottom",
 							"minimum": 0,
 							"maximum": 100,
 							"default": 0,

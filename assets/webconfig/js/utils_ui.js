@@ -190,7 +190,7 @@ function updateHyperionInstanceListing() {
 }
 
 function updateUiOnInstance(inst) {
-  const changed = globalThis.currentHyperionInstance !== inst; globalThis.currentHyperionInstance = inst;
+  const changed = globalThis.currentHyperionInstance !== inst;  globalThis.currentHyperionInstance = inst;
   if (inst === null) {
     //No instance defined, hide all instance related menue items
     $("#MenuItemLedInstances").closest("li").hide();
@@ -463,6 +463,171 @@ function appendDialogContent(type, header, message, details) {
   }
 }
 
+//****************************
+// Common modal handling (Bootstrap 5)
+//
+// Use showModal()/hideModal() for every modal instead of creating bootstrap.Modal instances or calling the
+// Bootstrap 4 style $(...).modal({ show: true }) in each place. They take care of:
+//  - a single Bootstrap instance per modal element (no duplicated instances / event listeners)
+//  - show requests made while the modal is still fading out (Bootstrap silently ignores those)
+//  - moving the focus out of the modal before Bootstrap marks it aria-hidden, and giving it back afterwards
+//    ("Blocked aria-hidden on an element because its descendant retained focus")
+// showActionDialog() builds a dialog with custom buttons on top of this, in the common #modal_dialog.
+//****************************
+const modalStates = new WeakMap();
+
+function getModalElement(target) {
+  if (target instanceof Element) {
+    return target;
+  }
+  if (target?.jquery) {
+    return target[0] ?? null;
+  }
+  return typeof target === "string" ? document.querySelector(target) : null;
+}
+
+// Attach the focus handling once per modal element and keep track of its state
+function trackModal(element) {
+  let info = modalStates.get(element);
+  if (info) {
+    return info;
+  }
+
+  info = { state: "hidden", returnFocus: null };
+  modalStates.set(element, info);
+
+  element.addEventListener("show.bs.modal", () => { info.state = "showing"; });
+  element.addEventListener("shown.bs.modal", () => { info.state = "shown"; });
+
+  element.addEventListener("hide.bs.modal", () => {
+    info.state = "hiding";
+    // Bootstrap sets aria-hidden on the modal once it is hidden. A button inside that still has the focus
+    // (e.g. the one that was just clicked) would make the browser block that. Release the focus first.
+    if (element.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+  });
+
+  element.addEventListener("hidden.bs.modal", () => {
+    info.state = "hidden";
+    const returnTo = info.returnFocus;
+    info.returnFocus = null;
+    if (returnTo?.isConnected && !returnTo.disabled) {
+      returnTo.focus({ preventScroll: true });
+    }
+  });
+
+  return info;
+}
+
+/**
+ * Show a modal.
+ * @param {string|Element|jQuery} target  selector, element or jQuery object of the modal
+ * @param {Object} [options]              bootstrap.Modal options, default: { backdrop: "static", keyboard: false }
+ * @returns {Promise<bootstrap.Modal|null>} resolves once the modal is shown (null if the element does not exist)
+ */
+function showModal(target, options = {}) {
+  const element = getModalElement(target);
+  if (!element) {
+    return Promise.resolve(null);
+  }
+
+  const info = trackModal(element);
+  const modal = bootstrap.Modal.getOrCreateInstance(element, { backdrop: "static", keyboard: false, ...options });
+
+  return new Promise((resolve) => {
+    const open = () => {
+      const active = document.activeElement;
+      info.returnFocus = (active && active !== document.body && !element.contains(active)) ? active : null;
+      element.addEventListener("shown.bs.modal", () => resolve(modal), { once: true });
+      modal.show();
+    };
+
+    if (info.state === "hiding") {
+      // Bootstrap ignores show() while the modal is fading out: wait until it is gone
+      element.addEventListener("hidden.bs.modal", open, { once: true });
+    } else if (info.state === "showing" || info.state === "shown") {
+      resolve(modal); // already open (its content may just have been replaced)
+    } else {
+      open();
+    }
+  });
+}
+
+/**
+ * Hide a modal.
+ * @returns {Promise<void>} resolves once the modal is hidden
+ */
+function hideModal(target) {
+  const element = getModalElement(target);
+  const modal = element ? bootstrap.Modal.getInstance(element) : null;
+  if (!element || !modal) {
+    return Promise.resolve();
+  }
+
+  const info = trackModal(element);
+  if (info.state === "hidden") {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    element.addEventListener("hidden.bs.modal", () => resolve(), { once: true });
+    if (info.state !== "hiding") {
+      modal.hide();
+    }
+  });
+}
+
+/**
+ * Show a dialog with custom buttons in the common #modal_dialog.
+ * Markup and button handlers are created here, so callers neither copy HTML nor bind handlers by hand.
+ *
+ * @param {Object} config
+ * @param {"success"|"warning"|"error"} [config.type="warning"]  selects the icon
+ * @param {string}   [config.title]     heading (text or HTML)
+ * @param {string[]} [config.messages]  further content below the heading (text or HTML, e.g. "<hr>")
+ * @param {Object[]} [config.buttons]   { id, label, cls = "btn-secondary", icon, iconAfter, dismiss = true, onClick }
+ * @returns {Promise<bootstrap.Modal|null>} resolves once the dialog is shown
+ */
+function showActionDialog({ type = "warning", title = "", messages = [], buttons = [] } = {}) {
+  const icons = {
+    success: "fa-check modal-icon-check",
+    warning: "fa-warning modal-icon-warning",
+    error: "fa-warning modal-icon-error"
+  };
+
+  const body = $("#id_body").empty();
+  body.append($('<i style="margin-bottom:20px"></i>').addClass("fa " + (icons[type] ?? icons.warning)));
+  if (title) {
+    body.append($('<h4 style="font-weight:bold;text-transform:uppercase;"></h4>').html(title));
+  }
+  messages.forEach((message) => body.append(message));
+
+  const footer = $("#id_footer").empty();
+  buttons.forEach(({ id, label = "", cls = "btn-secondary", icon, iconAfter, dismiss = true, onClick }) => {
+    const button = $('<button type="button" class="btn"></button>').addClass(cls);
+    if (id) {
+      button.attr("id", id);
+    }
+    if (dismiss) {
+      button.attr("data-bs-dismiss", "modal");
+    }
+    if (icon) {
+      button.append($('<i class="fa fa-fw"></i>').addClass(icon));
+    }
+    button.append(document.createTextNode(label));
+    if (iconAfter) {
+      button.append($('<i class="fa fa-fw" style="margin-left:4px;"></i>').addClass(iconAfter));
+    }
+    if (typeof onClick === "function") {
+      button.on("click", onClick);
+    }
+    footer.append(button);
+  });
+
+  return showModal("#modal_dialog");
+}
+
 function showInfoDialog(type, header = "", message = "", details = []) {
   setupDialogContent(type, header, message);
   appendDialogContent(type, header, message, details);
@@ -471,16 +636,7 @@ function showInfoDialog(type, header = "", message = "", details = []) {
     $('#id_logo').attr("src", 'img/hyperion/logo_negativ.png');
 
   const modalSelector = type == "renInst" || type == "changePassword" ? "#modal_dialog_rename" : "#modal_dialog";
-  const modalElement = document.querySelector(modalSelector);
-
-  if (modalElement) {
-    const modal = new bootstrap.Modal(modalElement, {
-      backdrop: "static",
-      keyboard: false
-    });
-    modal.show();
-  }
-  
+  return showModal(modalSelector);
 }
 
 function createHintH(type, text, container) {

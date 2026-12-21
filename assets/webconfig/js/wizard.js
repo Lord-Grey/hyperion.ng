@@ -5,31 +5,27 @@ $(globalThis.hyperion).one("ready", function (event) {
     setStorage("wizardactive", false);
   }
 });
- 
+
 $("#btn_wizard_colorcalibration").click(async function () {
   const { colorCalibrationKodiWizard } = await import('./wizards/colorCalibrationKodiWizard.js');
   colorCalibrationKodiWizard.start();
 });
- 
+
 $('#btn_wizard_byteorder').on('click', async () => {
   const { rgbByteOrderWizard } = await import('./wizards/rgbByteOrderWizard.js');
   rgbByteOrderWizard.start();
 });
- 
+
+// The wizard modal uses the common modal handling from utils_ui.js (Bootstrap 5).
+// Note: the Bootstrap 4 style call $("#wizard_modal").modal({ ..., show: true }) does NOT show the modal in Bootstrap 5.
 function showWizardModal() {
-  const modalElement = document.getElementById('wizard_modal');
-  if (modalElement) {
-    bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: 'static', keyboard: false }).show();
-  }
+  return showModal('#wizard_modal');
 }
- 
+
 function hideWizardModal() {
-  const modalElement = document.getElementById('wizard_modal');
-  if (modalElement) {
-    bootstrap.Modal.getInstance(modalElement)?.hide();
-  }
+  return hideModal('#wizard_modal');
 }
- 
+
 function resetWizard(reload) {
   hideWizardModal();
   requestPriorityClear();
@@ -41,15 +37,15 @@ function resetWizard(reload) {
     location.reload();
   }
 }
- 
+
 function createLedDeviceWizards(ledType) {
- 
+
   let data = {};
   let title;
   // Declared at function level: it is needed after the if/else chain below,
   // so it must not be a block scoped const inside the branches
   let wizardName;
- 
+
   $('#btn_wiz_holder').html("");
   $('#btn_led_device_wiz').off();
   if (ledType == "philipshue") {
@@ -82,12 +78,12 @@ function createLedDeviceWizards(ledType) {
     data = { wizardName };
     title = 'wiz_yeelight_title';
   }
- 
+
   if (Object.keys(data).length !== 0) {
     startLedDeviceWizard(data, title, wizardName + "Wizard");
   }
 }
- 
+
 function startLedDeviceWizard(data, hint, wizardName) {
   $('#btn_wiz_holder').html("")
   createHint("wizard", $.i18n(hint), "btn_wiz_holder", "btn_led_device_wiz");
@@ -97,4 +93,3 @@ function startLedDeviceWizard(data, hint, wizardName) {
     winzardObject.start(e, data);
   });
 }
- 

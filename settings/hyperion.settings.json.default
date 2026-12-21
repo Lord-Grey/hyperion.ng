@@ -82,7 +82,19 @@
 			"cropRight": 0,
 			"cropTop": 0,
 			"cropBottom": 0,
-			"signalDetection": false
+			"hardware_brightness": 0,
+			"hardware_contrast": 0,
+			"hardware_saturation": 0,
+			"hardware_hue": 0,
+			"signalDetection": false,
+			"redSignalThreshold": 0,
+			"greenSignalThreshold": 100,
+			"blueSignalThreshold": 0,
+			"noSignalCounterThreshold": 200,
+			"sDVOffsetMin": 0.1,
+			"sDVOffsetMax": 0.9,
+			"sDHOffsetMin": 0.4,
+			"sDHOffsetMax": 0.46
 		},
 		"jsonServer": {
 			"port": 19444

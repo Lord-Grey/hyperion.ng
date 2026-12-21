@@ -787,6 +787,9 @@ function createJsonEditor(container, schema, setconfig, useCard, options = undef
       no_additional_properties: true,
       disable_array_delete_all_rows: true,
       disable_array_delete_last_row: true,
+      required_by_default: false,
+      use_default_values: true,
+      prompt_before_delete: false,
       schema: {
         options: { titleHidden: true },
         properties: schema

@@ -117,6 +117,152 @@ function withAdvanced(advanced, defaults) {
   return result;
 }
 
+// JSON text of the layout tab (the canonical layout as it would be saved)
+function getJsonLayoutText() {
+  return editors["ledConfig"]?.getEditor("root.ledConfig.jsonLayout.leds")?.getValue();
+}
+
+// Number of LEDs of the layout that would be saved. While the JSON is invalid (user is typing),
+// the last valid layout is used.
+function getLayoutLedCount() {
+  try {
+    const leds = JSON.parse(getJsonLayoutText() ?? "[]");
+    if (Array.isArray(leds)) {
+      return leds.length;
+    }
+  } catch {
+    // invalid JSON, fall through
+  }
+  return baseLeds.length;
+}
+
+// Key of the layout tab that is currently active ("classic", "matrix", "jsonLayout", "ledBlacklist")
+function getActiveLayoutKey() {
+  const layoutEditor = editors["ledConfig"]?.getEditor("root.ledConfig");
+  return layoutEditor?.rows?.find((row) => row.tab === layoutEditor.active_tab)?.key;
+}
+
+// Switch the LED layout editor to one of its tabs. Goes through the normal tab click (preview follows) and
+// updates the keystone switch explicitly, so it does not depend on the tab click listeners being attached.
+function activateLayoutTab(key) {
+  const layoutEditor = editors["ledConfig"]?.getEditor("root.ledConfig");
+  layoutEditor?.rows?.find((row) => row.key === key)?.tab?.click();
+  updateKeystoneSwitch(key);
+}
+
+// Complete classic layout configuration plus its LEDs. `counts` carries the LED counts (and, if needed, the
+// position), everything else gets its default. The configuration holds all members the server schema requires,
+// so it can be saved as it is and also shown in the editors as it is. Whole numbers only: the editor fields are
+// integers and the layout must have exactly as many LEDs as the counts add up to.
+function buildSimpleClassicLayout(counts) {
+  const classic = {
+    top: 0, bottom: 0, left: 0, right: 0,
+    glength: 0, gpos: 0, position: 0, reverse: false,
+    ...counts,
+    advanced: { ...CLASSIC_ADVANCED_DEFAULTS }
+  };
+
+  return {
+    ledConfig: {
+      classic,
+      matrix: {
+        ledshoriz: 1, ledsvert: 1, cabling: "snake", direction: "horizontal", start: "top-left",
+        advanced: { ...MATRIX_ADVANCED_DEFAULTS }
+      },
+      ledBlacklist: [] // an overwritten layout starts without blacklist
+    },
+    leds: ledLayout.createClassicLedLayoutSimple(classic.top, classic.left, classic.right, classic.bottom, classic.position, classic.reverse)
+  };
+}
+
+// Simple default layout for a number of hardware LEDs: all LEDs on the top edge
+function createSimpleLayout(hardwareLedCount) {
+  return buildSimpleClassicLayout({ top: hardwareLedCount });
+}
+
+// Default layout of a Cololight strip: its LEDs are distributed over the top and the two sides
+function createCololightStripLayout(hardwareLedCount) {
+  const side = Math.floor(hardwareLedCount / 4);
+  return buildSimpleClassicLayout({
+    top: hardwareLedCount - 2 * side,
+    left: side,
+    right: side,
+    position: Math.round(hardwareLedCount / 4 * 3)
+  });
+}
+
+// Reflect a freshly created simple layout in the layout editors, so that what the user sees is what gets saved:
+//  - classic and matrix tabs get matching values (the classic values generate exactly these LEDs)
+//  - the JSON tab holds the LEDs, they are the canonical layout, the preview shows them
+//  - an overwritten layout starts without blacklist
+//  - the classic tab is selected
+function applySimpleLayoutToEditors({ ledConfig, leds }) {
+  const ledConfigEditor = editors["ledConfig"];
+  if (!ledConfigEditor?.ready) {
+    return;
+  }
+
+  ledConfigEditor.getEditor("root.ledConfig.ledBlacklist")?.setValue(ledConfig.ledBlacklist ?? []);
+  ledConfigEditor.getEditor("root.ledConfig.matrix")?.setValue(ledConfig.matrix);
+  ledConfigEditor.getEditor("root.ledConfig.classic")?.setValue(ledConfig.classic);
+
+  // The generator watchers above have just produced the same LEDs; commit the created ones as the canonical layout
+  commitLayout(leds, "classic", { writeJson: true });
+  flushLedsAceValue();
+  activateLayoutTab("classic");
+}
+
+// Save the LED device configuration (submit button of the LED controller card).
+// Checks the hardware LED count against the layout first and asks what to do if they differ.
+function onLedDeviceSubmit(editor) {
+  const hardwareLedCount = editor.getEditor("root.generalOptions.hardwareLedCount")?.getValue();
+  const layoutLedCount = getLayoutLedCount();
+
+  if (typeof hardwareLedCount !== "number" || hardwareLedCount === layoutLedCount) {
+    saveLedConfig(false);
+    return;
+  }
+
+  const backButton = { id: "btn_back", label: $.i18n("general_btn_back"), icon: "fa-chevron-left" };
+  const overwriteButton = {
+    id: "btn_overwrite", cls: "btn-danger", label: $.i18n("general_btn_overwrite"), icon: "fa-save",
+    onClick: () => saveLedConfig(true) // replace the layout by a default one for the hardware LED count
+  };
+
+  if (hardwareLedCount > layoutLedCount) {
+    // More hardware LEDs than on the layout
+    showActionDialog({
+      type: "warning",
+      title: $.i18n("conf_leds_config_warning"),
+      messages: [
+        $.i18n("conf_leds_error_hwled_gt_layout", hardwareLedCount, layoutLedCount, hardwareLedCount - layoutLedCount),
+        "<hr>",
+        $.i18n("conf_leds_note_layout_overwrite", hardwareLedCount)
+      ],
+      buttons: [
+        backButton,
+        overwriteButton,
+        {
+          id: "btn_continue", cls: "btn-primary", label: $.i18n("general_btn_continue"), iconAfter: "fa-chevron-right",
+          onClick: () => saveLedConfig(false) // keep the layout as it is
+        }
+      ]
+    });
+  } else {
+    // Less hardware LEDs than on the layout
+    showActionDialog({
+      type: "error",
+      title: $.i18n("conf_leds_config_error"),
+      messages: [
+        $.i18n("conf_leds_error_hwled_lt_layout", hardwareLedCount, layoutLedCount),
+        "<hr>",
+        $.i18n("conf_leds_note_layout_overwrite", hardwareLedCount)
+      ],
+      buttons: [{ ...backButton, cls: "btn-primary" }, overwriteButton]
+    });
+  }
+}
+
 function getPreviewOptions(source) {
   if (source !== 'classic') {
     return undefined;
@@ -411,8 +557,7 @@ $(document).ready(function () {
         return;
       }
 
-      const layoutLedCount = JSON.parse(getJsonLayoutText() ?? "[]").length;
-      debugger;
+      const layoutLedCount = getLayoutLedCount();
       const hardwareLedCount = editors["leddevice"]?.getEditor("root.generalOptions.hardwareLedCount")?.getValue();
       if (hardwareLedCount !== undefined && hardwareLedCount < layoutLedCount) {
         showInfoDialog('error', $.i18n("conf_leds_config_error"), $.i18n('conf_leds_error_hwled_lt_layout', hardwareLedCount, layoutLedCount));
@@ -480,9 +625,6 @@ $(document).ready(function () {
     classicEditor.setValue({ ...classic, advanced: { ...adv, [hKey]: c.h, [vKey]: c.v } });
   });
 
-  const getJsonLayoutText = () => {
-    return editors["ledConfig"]?.getEditor("root.ledConfig.jsonLayout.leds")?.getValue();
-  };
 
   // Only errors of the JSON tab count here; problems in other tabs must not freeze the JSON preview
   const isJsonLayoutValid = () => {
@@ -545,11 +687,6 @@ $(document).ready(function () {
     }, JSON_PREVIEW_DEBOUNCE_MS);
   });
 
-  const getActiveLayoutKey = () => {
-    const layoutEditor = editors["ledConfig"]?.getEditor("root.ledConfig");
-    return layoutEditor?.rows?.find((row) => row.tab === layoutEditor.active_tab)?.key;
-  };
-
   const updateLayoutPreview = (layoutType) => {
     if (layoutType === 'classic' || layoutType === 'matrix') {
       previewGenerator(layoutType);
@@ -562,6 +699,8 @@ $(document).ready(function () {
 
   // Re-show the canonical layout (e.g. when returning to the LED page)
   const renderConfiguredPreview = () => {
+    updateKeystoneSwitch(getActiveLayoutKey());
+
     const keystoneOn = document.getElementById('leds_prev_toggle_keystone_correction_area')?.checked;
     if (keystoneOn && getActiveLayoutKey() === 'classic') {
       previewGenerator('classic'); // keystone correction needs the classic output
@@ -580,30 +719,33 @@ $(document).ready(function () {
   };
 
   editors["ledConfig"].on('ready', () => {
-    // Initial preview: render the configured (custom) JSON layout from the JSON editor itself
-    renderJsonLayoutPreview();
-    if (baseLeds.length === 0) {
-      renderConfiguredPreview(); // no LEDs configured yet: fall back to the active generator tab
-    }
-
+    // Wire the tabs first: a failing initial render below must not leave them without their handlers
     const layoutEditor = editors["ledConfig"].getEditor("root.ledConfig");
-    if (!layoutEditor || !Array.isArray(layoutEditor.rows)) {
-      return;
+    if (layoutEditor && Array.isArray(layoutEditor.rows)) {
+      updateKeystoneSwitch(getActiveLayoutKey());
+
+      // One handler for every tab: first adapt the keystone switch, then show the clicked tab's preview
+      layoutEditor.rows.forEach((row) => {
+        if (!row.tab) {
+          return;
+        }
+
+        row.tab.addEventListener('click', () => {
+          updateKeystoneSwitch(row.key);
+          updateLayoutPreview(row.key);
+        });
+      });
     }
 
-    updateKeystoneSwitch(getActiveLayoutKey());
-
-    // One handler for every tab: first adapt the keystone switch, then show the clicked tab's preview
-    layoutEditor.rows.forEach((row) => {
-      if (!row.tab) {
-        return;
+    // Initial preview: render the configured (custom) JSON layout from the JSON editor itself
+    try {
+      renderJsonLayoutPreview();
+      if (baseLeds.length === 0) {
+        renderConfiguredPreview(); // no LEDs configured yet: fall back to the active generator tab
       }
-
-      row.tab.addEventListener('click', () => {
-        updateKeystoneSwitch(row.key);
-        updateLayoutPreview(row.key);
-      });
-    });
+    } catch (error) {
+      console.error("Initial layout preview failed:", error);
+    }
   });
 
 
@@ -810,8 +952,10 @@ $(document).ready(function () {
       specificOptions: specificOptions,
       generalOptions: generalOptions,
     }, null, {
-      bindDefaultChange: false,
-      bindSubmit: false,
+      bindDefaultChange: false, // the save button is enabled/disabled explicitly (discovery, test, validation)
+      bindSubmit: true,
+      submitButtonId: 'btn_submit_controller',
+      onSubmit: onLedDeviceSubmit,
       setconfig: false,
       useCard: true
     });
@@ -1614,7 +1758,11 @@ $(document).ready(function () {
           const panelOrderLeftRight = getSpecificOptionValue("panelOrderLeftRight") === "left2right";
           const ledArray = nanoleafGeneratelayout(ledDeviceProperties.panelLayout, panelOrderTopDown, panelOrderLeftRight);
           console.log("Generated LED array: ", ledArray);
-          setLedsAceValue(ledArray);
+          // Same path as the classic/matrix generators: it becomes the canonical layout (preview + JSON tab).
+          // Writing only the JSON text would leave the preview and the canonical layout unchanged.
+          commitLayout(ledArray, 'JSON', { writeJson: true });
+          flushLedsAceValue();              // write the JSON right away, the user is about to look at it
+          activateLayoutTab('jsonLayout');  // show the generated layout in the JSON tab
           isGenerated = true;
         }
       }
@@ -1678,64 +1826,10 @@ $(document).ready(function () {
     identify_device(ledType, params);
   });
 
-  // Save LED device config
-  $("#btn_submit_controller").off().on("click", function (event) {
-    const hardwareLedCount = editors["leddevice"].getEditor("root.generalOptions.hardwareLedCount").getValue();
-    const layoutLedCount = JSON.parse(getJsonLayoutText() ?? "[]").length;
-
-    debugger;
-
-    if (hardwareLedCount === layoutLedCount) {
-      saveLedConfig(false);
-    } else {
-      if (hardwareLedCount > layoutLedCount) {
-        // More Hardware LEDs than on layout
-        $('#id_body').html('<i style="margin-bottom:20px" class="fa fa-warning modal-icon-warning">');
-        $('#id_body').append('<h4 style="font-weight:bold;text-transform:uppercase;">' + $.i18n("conf_leds_config_warning") + '</h4>');
-        $('#id_body').append($.i18n('conf_leds_error_hwled_gt_layout', hardwareLedCount, layoutLedCount, hardwareLedCount - layoutLedCount));
-        $('#id_body').append('<hr>');
-        $('#id_body').append($.i18n('conf_leds_note_layout_overwrite', hardwareLedCount));
-        $('#id_footer').html('<button type="button" class="btn btn-secondary" id="btn_back" data-bs-dismiss="modal"><i class="fa fa-fw fa-chevron-left"></i>' + $.i18n('general_btn_back') + '</button>');
-        $('#id_footer').append('<button type="button" class="btn btn-danger" id="btn_overwrite" data-bs-dismiss="modal"><i class="fa fa-fw fa-save"></i>' + $.i18n('general_btn_overwrite') + '</button>');
-        $('#id_footer').append('<button type="button" class="btn btn-primary" id="btn_continue" data-bs-dismiss="modal">' + $.i18n('general_btn_continue') + '<i style="margin-left:4px;"class="fa fa-fw fa-chevron-right"></i> </button>');
-      }
-      else {
-        // Less Hardware LEDs than on layout
-        $('#id_body').html('<i style="margin-bottom:20px" class="fa fa-warning modal-icon-error">');
-        $('#id_body').append('<h4 style="font-weight:bold;text-transform:uppercase;">' + $.i18n("conf_leds_config_error") + '</h4>');
-        $('#id_body').append($.i18n('conf_leds_error_hwled_lt_layout', hardwareLedCount, layoutLedCount));
-        $('#id_body').append('<hr>');
-        $('#id_body').append($.i18n('conf_leds_note_layout_overwrite', hardwareLedCount));
-        $('#id_footer').html('<button type="button" class="btn btn-primary" id="btn_back" data-bs-dismiss="modal"><i class="fa fa-fw fa-chevron-left"></i>' + $.i18n('general_btn_back') + '</button>');
-        $('#id_footer').append('<button type="button" class="btn btn-danger" id="btn_overwrite" data-bs-dismiss="modal"><i class="fa fa-fw fa-save"></i>' + $.i18n('general_btn_overwrite') + '</button>');
-      }
-
-      const modalElement = document.getElementById('modal_dialog');
-      if (modalElement) {
-        bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: 'static', keyboard: false }).show();
-      }
-
-      $('#btn_back').off().on('click', function () {
-        //Continue with the configuration
-      });
-
-      $('#btn_continue').off().on('click', function () {
-        console.log("Continuing with LED configuration without overwriting.");
-        saveLedConfig(false);
-      });
-
-      $('#btn_overwrite').off().on('click', function () {
-        console.log("Overwriting LED configuration with generated layout.");
-        saveLedConfig(true);
-      });
-      
-    }
-  });
-
   removeOverlay();
 });
 
-function saveLedConfig(genDefLayout = false) {
+async function saveLedConfig(genDefLayout = false) {
   const ledType = $("#leddevices").val();
   let result = { device: {} };
 
@@ -1752,6 +1846,7 @@ function saveLedConfig(genDefLayout = false) {
 
   let ledConfig = {};
   let leds = [];
+  let simpleLayout = null; // set when the layout is to be overwritten by a simple default layout
 
   const hardwareLedCount = editors["leddevice"].getEditor("root.generalOptions.hardwareLedCount").getValue();
   result.device.hardwareLedCount = hardwareLedCount;
@@ -1767,34 +1862,9 @@ function saveLedConfig(genDefLayout = false) {
       }
 
       if (genDefLayout === true) {
-
-        if (!jQuery.isEmptyObject(devicesProperties) && devicesProperties[ledType][host].modelType === "Strip") {
-          ledConfig = {
-            "classic": {
-              "top": hardwareLedCount / 2,
-              "bottom": 0,
-              "left": hardwareLedCount / 4,
-              "right": hardwareLedCount / 4,
-              "position": hardwareLedCount / 4 * 3
-            },
-            "matrix": { "cabling": "snake", "ledshoriz": 1, "ledsvert": 1, "start": "top-left" }
-          };
-          leds = ledLayout.createClassicLedLayoutSimple(hardwareLedCount / 2, hardwareLedCount / 4, hardwareLedCount / 4, 0, hardwareLedCount / 4 * 3, false);
-        }
-        else {
-          ledConfig = {
-            "classic": {
-              "top": hardwareLedCount,
-              "bottom": 0,
-              "left": 0,
-              "right": 0
-            },
-            "matrix": { "cabling": "snake", "ledshoriz": 1, "ledsvert": 1, "start": "top-left" }
-          };
-          leds = ledLayout.createClassicLedLayoutSimple(hardwareLedCount, 0, 0, 0, 0, false);
-        }
-        result.ledConfig = ledConfig;
-        result.leds = leds;
+        simpleLayout = devicesProperties[ledType]?.[host]?.modelType === "Strip"
+          ? createCololightStripLayout(hardwareLedCount)
+          : createSimpleLayout(hardwareLedCount);
       }
     }
       break;
@@ -1832,33 +1902,106 @@ function saveLedConfig(genDefLayout = false) {
     case "hd108":
     default:
       if (genDefLayout === true) {
-        ledConfig = {
-          "classic": {
-            "top": hardwareLedCount,
-            "bottom": 0,
-            "left": 0,
-            "right": 0
-          },
-          "matrix": { "cabling": "snake", "ledshoriz": 1, "ledsvert": 1, "start": "top-left" }
-        }
-          ;
-        result.ledConfig = ledConfig;
-        leds = ledLayout.createClassicLedLayoutSimple(hardwareLedCount, 0, 0, 0, 0, false);
-        result.leds = leds;
+        simpleLayout = createSimpleLayout(hardwareLedCount);
       }
       break;
   }
 
-  //Rewrite whole LED & Layout configuration, in case changes were done across tabs and no default layout
-  if (genDefLayout !== true) {
-    const { jsonLayout, ...ledConfig } = editors["ledConfig"].getEditor("root.ledConfig").getValue();
-    result.ledConfig = ledConfig;
-    // The blacklist always applies to the saved layout, exactly as in the preview (idempotent if already baked in)
-    result.leds = ledLayout.getBlackListLeds(JSON.parse(jsonLayout.leds), ledBlacklist);
+  if (genDefLayout === true && simpleLayout) {
+    // Overwrite: the simple layout replaces the layout. Put it into the layout editors (JSON tab, generator values,
+    // blacklist, classic tab selected); it is saved from there, like any other layout.
+    applySimpleLayoutToEditors(simpleLayout);
   }
 
-  requestWriteConfig(result);
-  location.reload();
+  // The layout (configuration and LEDs) always comes from the layout editors, so it holds every member the server
+  // schema requires, and what is saved is what the user sees. The blacklist applies as in the preview.
+  if (editors["ledConfig"]?.ready) {
+    const { jsonLayout, ...ledConfig } = editors["ledConfig"].getEditor("root.ledConfig").getValue();
+
+    let layoutLeds;
+    try {
+      layoutLeds = JSON.parse(jsonLayout.leds);
+    } catch (error) {
+      activateLayoutTab("jsonLayout");
+      showNotification("danger", i18nOr("conf_leds_layout_json_invalid", "The layout is not valid JSON and cannot be saved:") + " " + error.message);
+      return false;
+    }
+
+    result.ledConfig = ledConfig;
+    result.leds = ledLayout.getBlackListLeds(layoutLeds, ledBlacklist);
+  } else if (simpleLayout) {
+    result.ledConfig = simpleLayout.ledConfig;
+    result.leds = simpleLayout.leds;
+  }
+
+  // No page reload: the user gets the answer of the server, in particular if the configuration was rejected
+  return writeConfigWithFeedback(result);
+}
+
+// Text of an i18n key, or the given fallback while the key is not part of the language files (yet)
+function i18nOr(key, fallback) {
+  const text = $.i18n(key);
+  return (!text || String(text).includes(key)) ? fallback : text;
+}
+
+// Write a configuration and resolve with the answer of the server ({ success, error, errorData, ... }),
+// or null if no answer arrived in time. The answer is taken from the promise that requestWriteConfig() returns or,
+// if it does not return one, from the "cmd-config-setconfig" event the server's reply triggers.
+function writeConfig(config, timeoutMs = 10000) {
+  return new Promise((resolve) => {
+    const eventName = "cmd-config-setconfig.writeLedConfig";
+    const isAnswer = (response) => response && typeof response === "object" && ("success" in response || "error" in response);
+    const failure = (error) => ({ success: false, error: String(error?.message ?? error), errorData: [] });
+    let timer;
+
+    const finish = (response) => {
+      clearTimeout(timer);
+      $(globalThis.hyperion).off(eventName);
+      resolve(response);
+    };
+
+    timer = setTimeout(() => finish(null), timeoutMs);
+    $(globalThis.hyperion).on(eventName, (event) => {
+      if (isAnswer(event.response)) {
+        finish(event.response);
+      }
+    });
+
+    try {
+      Promise.resolve(requestWriteConfig(config)).then(
+        (response) => { if (isAnswer(response)) { finish(response); } },
+        (error) => finish(failure(error))
+      );
+    } catch (error) {
+      finish(failure(error));
+    }
+  });
+}
+
+// Save a configuration and tell the user how it went. Returns true if it was saved.
+async function writeConfigWithFeedback(config, timeoutMs = 10000) {
+  // requestWriteConfig() may merge the new configuration into globalThis.serverConfig before the server has answered
+  const serverConfigBefore = structuredClone(globalThis.serverConfig);
+  const response = await writeConfig(config, timeoutMs);
+
+  if (response === null) {
+    showNotification("warning", i18nOr("conf_leds_config_save_noresponse", "The server did not confirm that the configuration was saved."));
+    return false;
+  }
+
+  if (response.success === false || response.error) {
+    globalThis.serverConfig = serverConfigBefore; // do not keep a configuration the server rejected
+    const details = Array.isArray(response.errorData)
+      ? response.errorData.map((entry) => entry?.description ?? String(entry))
+      : [];
+    const message = $("<div></div>").text(response.error ?? "").html(); // the dialog inserts it as HTML
+    showInfoDialog("error", $.i18n("infoDialog_general_error_title"), message, details);
+    return false;
+  }
+
+  Object.assign(globalThis.serverConfig, config); // saved: keep the page's copy of the configuration in sync
+  showNotification("success", i18nOr("conf_leds_config_saved", "LED configuration saved."));
+  return true;
 }
 
 // build dynamic enum for hosts or output paths
@@ -2599,7 +2742,7 @@ function nanoleafGeneratelayout(panelLayout, panelOrderTopDown, panelOrderLeftRi
   const shapeTypes = {
     0: { name: "LightsTriangle", led: true, sideLengthX: 150, sideLengthY: 150 },
     1: { name: "LightsRythm", led: false, sideLengthX: 0, sideLengthY: 0 },
-    2: { name: "Square", led: true, sideLengthX: 100, sideLengthY: submit },
+    2: { name: "Square", led: true, sideLengthX: 100, sideLengthY: 100 },
     3: { name: "SquareControllerMaster", led: true, sideLengthX: 100, sideLengthY: 100 },
     4: { name: "SquareControllerPassive", led: true, sideLengthX: 100, sideLengthY: 100 },
     5: { name: "PowerSupply", led: true, sideLengthX: 100, sideLengthY: 100 },

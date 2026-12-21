@@ -19,6 +19,13 @@ const ledLayout = (() => {
   }
 
   function rotateArray(array, times) {
+    // Only whole positions make sense, and a fractional count never reaches 0 in the loops below
+    // (e.g. 22.5 -> ... -> 0.5 -> -0.5 -> ... would never end).
+    times = Math.trunc(Number(times)) || 0;
+    if (array.length > 0) {
+      times %= array.length;
+    }
+
     if (times > 0) {
       while (times--) {
         array.push(array.shift())
@@ -165,6 +172,41 @@ const ledLayout = (() => {
     return layout;
   }
 
+  // Kept as a plain function (not only an object property) so that createClassicLedLayoutSimple() can call it too
+  function createClassicLedLayout(params) {
+
+    let ledLayout = [
+      ...createTopLeds(params),
+      ...createRightLeds(params),
+      ...createBottomLeds(params),
+      ...createLeftLeds(params)
+    ];
+
+    //check led gap pos
+    if (params.ledsgpos + params.ledsglength > ledLayout.length) {
+      const mpos = Math.max(0, ledLayout.length - params.ledsglength);
+      params.ledsgpos = mpos;
+    }
+
+    //check led gap length
+    if (params.ledsglength >= ledLayout.length) {
+      params.ledsglength = ledLayout.length - params.ledsglength - 1;
+    }
+
+    if (params.ledsglength != 0) {
+      ledLayout.splice(params.ledsgpos, params.ledsglength);
+    }
+
+    if (params.position != 0) {
+      rotateArray(ledLayout, params.position);
+    }
+
+    if (params.reverse)
+      ledLayout.reverse();
+
+    return createFinalArray(ledLayout);
+  }
+
   return {
     createClassicLedLayoutSimple: function (ledstop, ledsleft, ledsright, ledsbottom, position, reverse) {
       let params = {
@@ -187,39 +229,7 @@ const ledLayout = (() => {
       return createClassicLedLayout(params);
     },
 
-    createClassicLedLayout: function (params) {
-
-      let ledLayout = [
-        ...createTopLeds(params),
-        ...createRightLeds(params),
-        ...createBottomLeds(params),
-        ...createLeftLeds(params)
-      ];
-
-      //check led gap pos
-      if (params.ledsgpos + params.ledsglength > ledLayout.length) {
-        const mpos = Math.max(0, ledLayout.length - params.ledsglength);
-        params.ledsgpos = mpos;
-      }
-
-      //check led gap length
-      if (params.ledsglength >= ledLayout.length) {
-        params.ledsglength = ledLayout.length - params.ledsglength - 1;
-      }
-
-      if (params.ledsglength != 0) {
-        ledLayout.splice(params.ledsgpos, params.ledsglength);
-      }
-
-      if (params.position != 0) {
-        rotateArray(ledLayout, params.position);
-      }
-
-      if (params.reverse)
-        ledLayout.reverse();
-
-      return createFinalArray(ledLayout);
-    },
+    createClassicLedLayout: createClassicLedLayout,
     createMatrixLayout: function (ledshoriz, ledsvert, cabling, start, direction, gap) {
       // Big thank you to RanzQ (Juha Rantanen) from Github for this script
       // https://raw.githubusercontent.com/RanzQ/hyperion-audio-effects/master/matrix-config.js
