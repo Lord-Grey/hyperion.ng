@@ -24,6 +24,7 @@ EffectEngine::EffectEngine(const QSharedPointer<Hyperion>& hyperionInstance)
 	, _log(nullptr)
 	, _effectFileHandlerWeak(EffectFileHandler::getInstance())
 {
+	_remainingEffects = 0;
 	QString subComponent{ "__" };
 
 	QSharedPointer<Hyperion> hyperion = _hyperionWeak.toStrongRef();
@@ -219,6 +220,8 @@ int EffectEngine::runEffect(const QString &effectName, const QJsonObject &args, 
 
 int EffectEngine::runEffectScript(const QString &script, const QString &name, const QJsonObject &args, int priority, int timeout, const QString &origin, unsigned smoothCfg, const QString &imageData)
 {
+	qCDebug(effect) << "Run effect script:" << script << "with name:" << name << "args:" << args << "priority:" << priority << "timeout:" << timeout << "origin:" << origin << "smoothCfg:" << smoothCfg << "imageData:" << imageData.size() << "bytes";
+
 	// clear current effect on the channel
 	channelCleared(priority);
 

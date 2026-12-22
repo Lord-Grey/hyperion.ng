@@ -188,7 +188,10 @@ bool API::setImage(ImageCmdData &data, hyperion::Components comp, QString &reply
 	else
 	{
 		// check consistency of the size of the received data
-		if (static_cast<size_t>(data.data.size()) != static_cast<size_t>(data.width) * static_cast<size_t>(data.height) * 3)
+		auto dataSize = data.data.size();
+		uint64_t const pixels = static_cast<uint64_t>(data.width) * static_cast<uint64_t>(data.height);
+		int const bytesPerPixel = (pixels > 0 && dataSize % pixels == 0) ? static_cast<int>(dataSize / pixels) : 0;
+		if (bytesPerPixel != 3)
 		{
 			replyMsg = "Size of image data does not match with the width and height";
 			return false;
@@ -469,24 +472,24 @@ QString API::saveEffect(const QJsonObject &data) const
 }
 #endif
 
-bool API::updateHyperionPassword(const QString &password, const QString &newPassword)
+QString API::updateHyperionPassword(const QString &password, const QString &newPassword) const
 {
-	bool isPwUpdated {true};
 	if (!_adminAuthorized)
 	{
-		isPwUpdated = false;
+		return NO_AUTHORIZATION;
 	}
-	else
+
+	if (auto auth = _authManagerWeak.toStrongRef())
 	{
-		if (auto auth = _authManagerWeak.toStrongRef())
-		{
-			QMetaObject::invokeMethod(auth.get(), "updateUserPassword", Qt::BlockingQueuedConnection, Q_RETURN_ARG(bool, isPwUpdated), Q_ARG(QString, DEFAULT_USER), Q_ARG(QString, password), Q_ARG(QString, newPassword));
-		}
+		QString updateError;
+		const bool invoked = QMetaObject::invokeMethod(auth.get(), "updateUserPassword", Qt::BlockingQueuedConnection, Q_RETURN_ARG(QString, updateError), Q_ARG(QString, DEFAULT_USER), Q_ARG(QString, password), Q_ARG(QString, newPassword));
+		return invoked ? updateError : QString("Failed to update user password");
 	}
-	return isPwUpdated;
+
+	return "Failed to update user password";
 }
 
-QString API::createToken(const QString &comment, AuthManager::AuthDefinition &def)
+QString API::createToken(const QString &comment, AuthManager::AuthDefinition &def) const
 {
 	if (!_adminAuthorized)
 	{
@@ -504,7 +507,7 @@ QString API::createToken(const QString &comment, AuthManager::AuthDefinition &de
 	return "";
 }
 
-QString API::renameToken(const QString &tokenId, const QString &comment)
+QString API::renameToken(const QString &tokenId, const QString &comment) const
 {
 	if (!_adminAuthorized)
 	{
@@ -529,7 +532,7 @@ QString API::renameToken(const QString &tokenId, const QString &comment)
 	return (!isTokenRenamed) ? "Token does not exist" : "";
 }
 
-QString API::deleteToken(const QString &tokenId)
+QString API::deleteToken(const QString &tokenId) const
 {
 	if (!_adminAuthorized)
 	{

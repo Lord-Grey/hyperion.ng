@@ -146,7 +146,13 @@ void QtHttpServer::onClientDisconnected (void)
 			qCDebug(comm_http_server_track) << "Remove Socket connection -" << wrapper->getGuid();
 			m_socksClientsHash.remove(sockClient);
 			emit clientDisconnected(wrapper->getGuid());
+			
+			// WebSocket upgrades transfer the TCP socket to QWebSocketServer.
 			wrapper->deleteLater();
+			if (!wrapper->isSocketOwnedByWebSocketServer())
+			{
+				sockClient->deleteLater();
+			}
 		}
 	}
 

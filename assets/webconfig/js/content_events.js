@@ -15,8 +15,8 @@ function findDuplicateEventsIndices(data) {
 $(document).ready(function () {
   performTranslation();
 
-  const isGuiMode = globalThis.sysInfo.hyperion.isGuiMode;
-  const CEC_ENABLED = globalThis.hyperion.isServiceEnabled("cec");
+  const lockEventsAvailable = window.sysInfo.hyperion.lockEventsAvailable;
+  const CEC_ENABLED = (jQuery.inArray("cec", window.serverInfo.services) !== -1);
 
   const editors = {}; // Store JSON editors in a structured way
 
@@ -29,18 +29,14 @@ $(document).ready(function () {
 
   function initializeUI() {
     if (globalThis.showOptHelp) {
-      if (isGuiMode) {
-        createSystemSection("os_events", "conf_os_events_heading_title", globalThis.schema.osEvents.properties, "fa-laptop", "conf_os_events_intro", "osEventsHelpPanelId");
-      }
+      createSystemSection("os_events", "conf_os_events_heading_title", globalThis.schema.osEvents.properties, "fa-laptop", "conf_os_events_intro", "osEventsHelpPanelId");
       createSystemSection("sched_events", "conf_sched_events_heading_title", globalThis.schema.schedEvents.properties, "fa-laptop", "conf_sched_events_intro", "schedEventsHelpPanelId");
       if (CEC_ENABLED) {
         createSystemSection("cec_events", "conf_cec_events_heading_title", globalThis.schema.cecEvents.properties, "fa-tv", "conf_cec_events_intro", "cecEventsHelpPanelId");
       }
     }
     else {
-      if (isGuiMode) {
-        appendSystemPanel("os_events", "conf_os_events_heading_title", "fa-laptop");
-      }
+      appendSystemPanel("os_events", "conf_os_events_heading_title", "fa-laptop");
       appendSystemPanel("sched_events", "conf_sched_events_heading_title", "fa-laptop");
       if (CEC_ENABLED) {
         appendSystemPanel("cec_events", "conf_cec_events_heading_title", "fa-tv");
@@ -71,13 +67,17 @@ $(document).ready(function () {
   });
 
   function setupOsEventsEditor() {
-    if (isGuiMode) {
       createEditor(editors, 'os_events', 'osEvents', '', {
         bindDefaultChange: true,
         bindSubmit: true,
         submitButtonId: 'btn_submit_os_events'
       });
-    }
+
+      editors["os_events"].on('ready', function () {
+      if (!lockEventsAvailable) {
+        showInputOptionsForKey(editors["os_events"], "osEvents", "suspendEnable", false);
+      }
+      });
   }
 
   function setupSchedEventsEditor() {

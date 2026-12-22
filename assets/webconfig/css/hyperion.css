@@ -542,6 +542,18 @@ table.first_cell_borderless td:first-child {
   -webkit-transform: translateZ(0);
 }
 
+.device-info-list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 15px;
+    row-gap: 4px;
+    margin-bottom: 20px;
+}
+.device-info-list dt,
+.device-info-list dd {
+    margin: 0;
+}
+
 .led {
   display: inline-block;
   border: 1px solid black;
@@ -670,6 +682,7 @@ checklists .checklist {
   border-radius: 3px;
 }
 
+<<<<<<< HEAD
 .bs-callout h4 {
   margin-top: 0;
   margin-bottom: 5px;

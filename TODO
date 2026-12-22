@@ -177,5 +177,6 @@ General:
     ☐ Remove JQuery
   JSON-Editor:
     ☐ Reimplement configuration level support
+    ☐ Standard integer elements does not show step arrows
     ☐ Checkl, which bespoke modifications were done in json editor and if they can be replaced by standard features or if they need to be implemented as custom extensions
     ☐ Test, if can be replaced by [Jedison](https://github.com/germanbisurgi/jedison)

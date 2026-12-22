@@ -24,6 +24,18 @@ link_to_hyperion(test_configfile)
 add_executable(test_ImageRgb TestRgbImage.cpp)
 link_to_hyperion(test_ImageRgb hyperion-utils)
 
+add_executable(test_imageresampler TestImageResampler.cpp)
+target_link_libraries(test_imageresampler hyperion-utils)
+
+add_executable(test_leddevice_lifecycle TestLedDeviceLifecycle.cpp)
+link_to_hyperion(test_leddevice_lifecycle)
+
+add_executable(test_threadutils TestThreadUtils.cpp)
+target_link_libraries(test_threadutils Qt${QT_VERSION_MAJOR}::Core)
+
+add_executable(test_websocket_lifecycle TestWebSocketLifecycle.cpp)
+target_link_libraries(test_websocket_lifecycle webserver)
+
 add_executable(test_blackborderdetector TestBlackBorderDetector.cpp)
 link_to_hyperion(test_blackborderdetector)
 
@@ -33,25 +45,52 @@ target_link_libraries(test_qregexp Qt${QT_VERSION_MAJOR}::Widgets)
 add_executable(test_qtscreenshot TestQtScreenshot.cpp)
 target_link_libraries(test_qtscreenshot Qt${QT_VERSION_MAJOR}::Widgets hyperion-utils)
 
+if(ENABLE_DEV_USB_HID)
+	add_executable(test_usbrgb TestUsbRgb.cpp
+		../libsrc/leddevice/dev_hid/UsbRgbController.cpp
+		../libsrc/leddevice/dev_hid/UsbRgbAsrockPolychrome.cpp
+		../libsrc/leddevice/dev_hid/UsbRgbAsusAura.cpp
+		../libsrc/leddevice/dev_hid/UsbRgbGigabyteFusion2.cpp
+		../libsrc/leddevice/dev_hid/UsbRgbMsiMysticLight.cpp)
+	target_link_libraries(test_usbrgb hyperion-utils)
+endif()
+
+if(ENABLE_DDA)
+	add_executable(test_dda_virtual_desktop TestDDAVirtualDesktop.cpp)
+	target_link_libraries(test_dda_virtual_desktop Qt${QT_VERSION_MAJOR}::Core hyperion-utils)
+endif()
+
 if(ENABLE_X11)
 	find_package(X11 REQUIRED)
 	add_executable(test_x11performance TestX11Performance.cpp)
 	target_link_libraries(test_x11performance ${X11_LIBRARIES} Qt${QT_VERSION_MAJOR}::Widgets hyperion-utils)
 endif(ENABLE_X11)
 
+add_executable(test_leddevice_switchon_retry TestLedDeviceSwitchOnRetry.cpp)
+link_to_hyperion(test_leddevice_switchon_retry)
+
 add_executable(test_versions TestVersions.cpp)
 target_link_libraries(test_versions Qt${QT_VERSION_MAJOR}::Core)
 
+if(ENABLE_V4L2)
+	add_executable(test_v4l2_control_options
+		TestV4L2ControlOptions.cpp
+		../src/grabberapp/hyperion-v4l2/V4L2ControlOptions.cpp)
+	target_link_libraries(test_v4l2_control_options Qt${QT_VERSION_MAJOR}::Core)
+endif()
+
 add_executable(test_image2ledsmap TestImage2LedsMap.cpp "${CMAKE_BINARY_DIR}/resources.qrc")
 link_to_hyperion(test_image2ledsmap hyperion-utils)
+
+if(NOT WIN32)
+	add_executable(test_decipher_trace TestDecipherTrace.cpp)
+	target_link_libraries(test_decipher_trace hyperion-utils)
+endif()
 
 ######### These tests are broken. May they fix someone ##########
 
 #if(ENABLE_DISPMANX)
 #	add_subdirectory(dispmanx2png)
 #endif (ENABLE_DISPMANX)
-
-#add_executable(test_blackborderprocessor TestBlackBorderProcessor.cpp)
-#link_to_hyperion(test_blackborderprocessor)
 
 ###################################################

@@ -68,13 +68,35 @@ $(document).ready(function () {
     }
   }
 
+  JSONEditor.defaults.custom_validators.push(function (schema, value, path) {
+    let errors = [];
+
+    //Validate the turnOffThreshold is less than or equal to the turnOnThreshold
+    if (path === "root.channelAdjustment") {
+      if (value.turnOffThreshold || value.turnOnThreshold) {
+        if (value.turnOffThreshold > value.turnOnThreshold) {
+          errors.push({
+            path: path + '.turnOffThreshold',
+            property: 'maximum',
+            message: $.i18n('edt_msg_error_maximum_incl', value.turnOnThreshold)
+          }, {
+            path: path + '.turnOnThreshold',
+            property: 'minimum',
+            message: $.i18n('edt_msg_error_minimum_incl', value.turnOffThreshold)
+          });
+        }
+      }
+    }
+    return errors;
+  });
+
   /////////////////////////////////
   /// Color and Effect Management
   /////////////////////////////////
 
   function setupColorEditor() {
 
-    createSection('colorEffects', $.i18n("remote_color_label"), '', 'fa-wifi', 'remote_color_intro', {}, '', '');
+    createSection('colorEffects', $.i18n("remote_color_label"), '', 'fa-wifi', $.i18n('remote_color_intro', $.i18n('remote_losthint')), {}, '', '');
     const colorEffectsSubmitButton = document.getElementById('btn_submit_colorEffects');
     if (colorEffectsSubmitButton) {
       colorEffectsSubmitButton.dataset.i18n = 'remote_color_button_reset';
@@ -556,7 +578,7 @@ $(document).ready(function () {
 
   function setupImageProcessingEditor() {
 
-    createSection('imageProcessing', $.i18n("remote_maptype_label"), '', 'fa-wifi', 'remote_maptype_intro', {}, '', '');
+    createSection('imageProcessing', $.i18n("remote_maptype_label"), '', 'fa-wifi', $.i18n('remote_maptype_intro', '<a href="" onclick="SwitchToMenuItem(\'MenuItemInstLeds\')" style="cursor:pointer">LED Layout</a>') + $.i18n('remote_losthint'), {}, '', '');
 
     const imageProcessingSubmitButton = document.getElementById('btn_submit_imageProcessing');
     const imageProcessingDefaultsButtonId = 'btn_submit_imageProcessingDefaults';
@@ -680,7 +702,7 @@ $(document).ready(function () {
 
   function setupChannelAdjustmentEditor() {
 
-    createSection('channelAdjustment', $.i18n("remote_adjustment_label"), '', 'fa-wifi', 'remote_adjustment_intro', {}, '', '');
+    createSection('channelAdjustment', $.i18n("remote_adjustment_label"), '', 'fa-wifi', $.i18n('remote_adjustment_intro', $.i18n('remote_losthint')), {}, '', '');
 
     const channelAdjustmentSubmitButton = document.getElementById('btn_submit_channelAdjustment');
     const channelAdjustmentDefaultsButtonId = 'btn_submit_channelAdjustmentDefaults';
@@ -841,7 +863,7 @@ $(document).ready(function () {
   }
 
   function setupSourceSelection() {
-    createSection('sourceSelection', $.i18n("remote_input_label"), '', 'fa-wifi', 'remote_input_intro', {}, '', '');
+    createSection('sourceSelection', $.i18n("remote_input_label"), '', 'fa-wifi', $.i18n('remote_input_intro', $.i18n('remote_losthint')), {}, '', '');
     createBootstrapTable('sourceSelectionTableHead', 'sourceSelectionTableBody', 'editor_body_sourceSelection', {
       borderless: true,
       tableClasses: ['w-100'],

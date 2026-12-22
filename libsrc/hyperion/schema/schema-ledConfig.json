@@ -75,13 +75,31 @@
 					"default": 0,
 					"propertyOrder": 7
 				},
+				"startPadding": {
+					"type": "integer",
+					"format": "number",
+					"minimum": 0,
+					"default": 0,
+					"title": "conf_leds_layout_cl_startpadding",
+					"required": true,						
+					"propertyOrder": 8
+				},
+				"endPadding": {
+					"type": "integer",
+					"format": "number",
+					"title": "conf_leds_layout_cl_endpadding",
+					"required": true,					
+					"minimum": 0,
+					"default": 0,
+					"propertyOrder": 9
+				},
 				"reverse": {
 					"type": "boolean",
 					"format": "checkbox",
 					"title": "conf_leds_layout_cl_reversdir",
 					"required": true,					
 					"default": false,
-					"propertyOrder": 8
+					"propertyOrder": 10
 				},
 				"advanced": {
 					"type": "object",

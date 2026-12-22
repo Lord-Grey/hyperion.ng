@@ -534,6 +534,14 @@ private slots:
 	/// Report image processing statistics
 	///
 	void reportImagesProcessedStatistics();
+
+	///
+	/// @brief Annotate or crop the image with borders depending on the detected black borders.
+	/// @param image The image with tailored according to detected borders or the original image
+	/// @note This function will emit the processed image via the currentImage signal.
+	///
+	void handleBorderdImage(const Image<ColorRgb>& image);
+
 	///
 	/// @brief Process images for output.
 	///
@@ -543,6 +551,13 @@ signals:
 	void isSetNewComponentState(hyperion::Components component, bool state);
 
 private:
+
+	///
+	/// Whether the input at the given priority is an effect that is cleared and waits for the muxer to remove it.
+	///
+	/// @param priority The priority of the input
+	///
+	bool isClearedEffectInput(int priority) const;
 
 	void updateLedColorAdjustment(int ledCount, const QJsonObject& colors);
 	void updateLedLayout(const QJsonArray& ledLayout);

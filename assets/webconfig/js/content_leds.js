@@ -57,7 +57,9 @@ const devRPiPWM = ['ws281x'];
 const devRPiGPIO = ['piblaster'];
 const devNET = ['atmoorb', 'cololight', 'fadecandy', 'homeassistant', 'philipshue', 'nanoleaf', 'razer', 'tinkerforge', 'tpm2net', 'udpe131', 'udpartnet', 'udpddp', 'udph801', 'udpraw', 'wled', 'yeelight'];
 const devSerial = ['adalight', 'dmx', 'atmo', 'sedu', 'skydimo', 'tpm2', 'karate'];
-const devHID = ['hyperionusbasp', 'lightpack', 'paintpack', 'rawhid'];
+const devHID = ['hyperionusbasp', 'lightpack', 'paintpack', 'rawhid', 'robobloq', 'usbrgb'];
+// USB RGB controllers from the last discovery, with their headers' numbers, names and maximum LED counts.
+let usbRgbControllers = [];
 
 const infoTextDefault = '<span>' + $.i18n("conf_leds_device_info_log") + ' </span><a href="" onclick="SwitchToMenuItem(\'MenuItemLogging\')" style="cursor:pointer">' + $.i18n("main_menu_logging_token") + '</a>';
 
@@ -158,6 +160,7 @@ function buildSimpleClassicLayout(counts) {
   const classic = {
     top: 0, bottom: 0, left: 0, right: 0,
     glength: 0, gpos: 0, position: 0, reverse: false,
+    startPadding: 0, endPadding: 0,
     ...counts,
     advanced: { ...CLASSIC_ADVANCED_DEFAULTS }
   };
@@ -340,6 +343,8 @@ function createClassicLayout(layoutConfig, { writeJson = true } = {}) {
     ledsgpos: layoutConfig.gpos,
     position: layoutConfig.position,
     reverse: layoutConfig.reverse,
+    startPadding: layoutConfig.startPadding, // black LEDs before / after the frame
+    endPadding: layoutConfig.endPadding,
 
     //advanced values
     ledsVDepth: adv.vdepth / 100,
@@ -1039,6 +1044,10 @@ $(document).ready(function () {
         case "sk6812_ftdi":
         case "ws2812_ftdi":
 
+        //HID devices
+        case "robobloq":
+        case "usbrgb":
+
           if (storedAccess === 'expert') {
             filter.discoverAll = true;
           }
@@ -1052,6 +1061,9 @@ $(document).ready(function () {
             .then(discoveryResult => {
               if (ledType === "wled") {
                 updateElementsWled(ledType);
+              }
+              else if (ledType === "usbrgb") {
+                updateUsbRgbHeaders();
               }
             })
             .catch(error => {
@@ -1156,6 +1168,25 @@ $(document).ready(function () {
 
           const rate = getSpecificOptionValue("rate");
           if (rate > 0) {
+            canSave = true;
+          }
+        }
+          break;
+
+        case "usbrgb": {
+          const output = editors["leddevice"].getEditor("root.specificOptions.output").getValue();
+          if (output !== "" && output !== "NONE" && output !== "SELECT") {
+            // A configured USB RGB device would overwrite the identification pattern.
+            canIdentify = window.serverConfig.device.type !== "usbrgb";
+            canSave = true;
+          }
+        }
+          break;
+
+        case "robobloq": {
+          const output = editors["leddevice"].getEditor("root.specificOptions.output").getValue();
+          if (output !== "" && output !== "NONE" && output !== "SELECT") {
+            canIdentify = true;
             canSave = true;
           }
         }
@@ -1363,6 +1394,9 @@ $(document).ready(function () {
       const output = getSpecificOptionValue("output");
       if (output === "NONE" || output === "SELECT" || output === "") {
 
+        // Reset info container to default text when output is NONE, SELECT, or empty
+        $("#info_container_text").html(infoTextDefault);
+
         $('#btn_submit_controller').prop('disabled', true);
         $('#btn_test_controller').prop('disabled', true);
         $('#btn_test_controller').hide();
@@ -1376,6 +1410,10 @@ $(document).ready(function () {
           case "atmo":
           case "karate":
             params = { serialPort: output };
+            getProperties_device(ledType, output, params);
+            break;
+          case "robobloq":
+            params = { output };
             getProperties_device(ledType, output, params);
             break;
           case "adalight":
@@ -1657,6 +1695,10 @@ $(document).ready(function () {
         case "udpraw":
           validateUdpRawLedCount(hardwareLedCount);
           break;
+        case "usbrgb":
+          updateUsbRgbHeaders();
+          validateUsbRgbLedCount(hardwareLedCount);
+          break;
         default:
       }
     });
@@ -1679,7 +1721,23 @@ $(document).ready(function () {
         case "udpraw":
           validateUdpRawLedCount(hardwareLedCount);
           break;
+        case "usbrgb":
+          validateUsbRgbLedCount(hardwareLedCount);
+          break;
         default:
+      }
+    });
+
+    editors["leddevice"].watch('root.specificOptions.header', () => {
+      if (!editors["leddevice"].ready) return;
+      if (ledType === "usbrgb") {
+        validateUsbRgbLedCount(editors["leddevice"].getEditor("root.generalOptions.hardwareLedCount").getValue());
+      }
+    });
+    editors["leddevice"].watch('root.specificOptions.output', () => {
+      if (!editors["leddevice"].ready) return;
+      if (ledType === "usbrgb") {
+        updateUsbRgbHeaders();
       }
     });
 
@@ -1810,6 +1868,18 @@ $(document).ready(function () {
         }
         break;
 
+      case "robobloq":
+      case "usbrgb":
+        params = Object.assign(
+          {},
+          editors["leddevice"].getEditor("root.generalOptions").getValue(),
+          editors["leddevice"].getEditor("root.specificOptions").getValue()
+        );
+        if (ledType === "usbrgb") {
+          params.header = selectedUsbRgbHeader();
+        }
+        break;
+
       case "adalight":
       case "skydimo":
         {
@@ -1829,7 +1899,7 @@ $(document).ready(function () {
   removeOverlay();
 });
 
-async function saveLedConfig(genDefLayout = false) {
+function saveLedConfig(genDefLayout = false) {
   const ledType = $("#leddevices").val();
   let result = { device: {} };
 
@@ -1934,74 +2004,15 @@ async function saveLedConfig(genDefLayout = false) {
     result.leds = simpleLayout.leds;
   }
 
-  // No page reload: the user gets the answer of the server, in particular if the configuration was rejected
-  return writeConfigWithFeedback(result);
+  // No page reload: hyperion.js sends the configuration and reports a rejection by the server to the user
+  requestWriteConfig(result);
+  return true;
 }
 
 // Text of an i18n key, or the given fallback while the key is not part of the language files (yet)
 function i18nOr(key, fallback) {
   const text = $.i18n(key);
   return (!text || String(text).includes(key)) ? fallback : text;
-}
-
-// Write a configuration and resolve with the answer of the server ({ success, error, errorData, ... }),
-// or null if no answer arrived in time. The answer is taken from the promise that requestWriteConfig() returns or,
-// if it does not return one, from the "cmd-config-setconfig" event the server's reply triggers.
-function writeConfig(config, timeoutMs = 10000) {
-  return new Promise((resolve) => {
-    const eventName = "cmd-config-setconfig.writeLedConfig";
-    const isAnswer = (response) => response && typeof response === "object" && ("success" in response || "error" in response);
-    const failure = (error) => ({ success: false, error: String(error?.message ?? error), errorData: [] });
-    let timer;
-
-    const finish = (response) => {
-      clearTimeout(timer);
-      $(globalThis.hyperion).off(eventName);
-      resolve(response);
-    };
-
-    timer = setTimeout(() => finish(null), timeoutMs);
-    $(globalThis.hyperion).on(eventName, (event) => {
-      if (isAnswer(event.response)) {
-        finish(event.response);
-      }
-    });
-
-    try {
-      Promise.resolve(requestWriteConfig(config)).then(
-        (response) => { if (isAnswer(response)) { finish(response); } },
-        (error) => finish(failure(error))
-      );
-    } catch (error) {
-      finish(failure(error));
-    }
-  });
-}
-
-// Save a configuration and tell the user how it went. Returns true if it was saved.
-async function writeConfigWithFeedback(config, timeoutMs = 10000) {
-  // requestWriteConfig() may merge the new configuration into globalThis.serverConfig before the server has answered
-  const serverConfigBefore = structuredClone(globalThis.serverConfig);
-  const response = await writeConfig(config, timeoutMs);
-
-  if (response === null) {
-    showNotification("warning", i18nOr("conf_leds_config_save_noresponse", "The server did not confirm that the configuration was saved."));
-    return false;
-  }
-
-  if (response.success === false || response.error) {
-    globalThis.serverConfig = serverConfigBefore; // do not keep a configuration the server rejected
-    const details = Array.isArray(response.errorData)
-      ? response.errorData.map((entry) => entry?.description ?? String(entry))
-      : [];
-    const message = $("<div></div>").text(response.error ?? "").html(); // the dialog inserts it as HTML
-    showInfoDialog("error", $.i18n("infoDialog_general_error_title"), message, details);
-    return false;
-  }
-
-  Object.assign(globalThis.serverConfig, config); // saved: keep the page's copy of the configuration in sync
-  showNotification("success", i18nOr("conf_leds_config_saved", "LED configuration saved."));
-  return true;
 }
 
 // build dynamic enum for hosts or output paths
@@ -2027,6 +2038,8 @@ const updateOutputSelectList = function (ledType, discoveryInfo) {
     ledTypeGroup = "devNET";
   } else if ($.inArray(ledType, devSerial) != -1) {
     ledTypeGroup = "devSerial";
+  } else if ($.inArray(ledType, devHID) != -1) {
+    ledTypeGroup = "devHID";
   } else if ($.inArray(ledType, devSPI) != -1) {
     ledTypeGroup = "devSPI";
   } else if ($.inArray(ledType, devFTDI) != -1) {
@@ -2125,7 +2138,7 @@ const updateOutputSelectList = function (ledType, discoveryInfo) {
           case "tpm2":
             {
               for (const device of discoveryInfo.devices) {
-                if (device.udev) {
+                if (device.udev || device.byId) {
                   enumVals.push(device.systemLocation);
                 } else {
                   enumVals.push(device.portName);
@@ -2153,6 +2166,67 @@ const updateOutputSelectList = function (ledType, discoveryInfo) {
         }
       }
       break;
+
+    case "devHID": {
+      key = "output";
+      // A configured USB RGB device stays selectable while its controller is not found.
+      const keepConfigured = ledType === "usbrgb" && ledType === window.serverConfig.device.type;
+
+      if (discoveryInfo.devices.length === 0 && !keepConfigured) {
+        enumVals.push("NONE");
+        enumTitleVals.push($.i18n('edt_dev_spec_devices_discovered_none'));
+        $('#btn_submit_controller').prop('disabled', true);
+        showAllDeviceInputOptions(key, false);
+      }
+      else {
+        // The device finds its controller itself when the output is "auto".
+        if (ledType === "usbrgb") {
+          usbRgbControllers = discoveryInfo.devices;
+          enumVals.push("auto");
+          enumTitleVals.push($.i18n('edt_conf_enum_automatic'));
+          showUsbRgbControllerErrors(usbRgbControllers);
+        }
+        for (const device of discoveryInfo.devices) {
+          enumVals.push(device.path);
+
+          let title = device.product || device.manufacturer || "HID";
+          if (device.board) {
+            title = [device.vendor, device.board].filter(Boolean).join(" ");
+          }
+          if (device.serialNumber) {
+            title += " - " + device.serialNumber;
+          }
+
+          const identifiers = [device.vendorIdentifier, device.productIdentifier].filter(Boolean);
+          if (identifiers.length > 0) {
+            title += " (" + identifiers.join("|") + ")";
+          }
+          if (device.error) {
+            title = $.i18n('edt_dev_spec_usbrgb_controller_unusable', title);
+          }
+          enumTitleVals.push(title);
+        }
+
+        const configuredDeviceType = window.serverConfig.device.type;
+        const configuredOutput = window.serverConfig.device.output;
+        if (ledType === configuredDeviceType) {
+          if ($.inArray(configuredOutput, enumVals) != -1) {
+            enumDefaultVal = configuredOutput;
+          } else if (configuredOutput) {
+            enumVals.push(configuredOutput);
+            enumTitleVals.push(configuredOutput);
+            enumDefaultVal = configuredOutput;
+          }
+        }
+        else if (ledType === "usbrgb") {
+          enumDefaultVal = "auto";
+        }
+        else {
+          addSelect = true;
+        }
+      }
+      break;
+    }
 
     case "devFTDI":
       key = "output";
@@ -2298,7 +2372,7 @@ async function discover_device(ledType, params) {
   else {
     discoveryResult = {
       devices: [],
-      ledDevicetype: ledType
+      ledDeviceType: ledType
     }
   }
   return discoveryResult;
@@ -2365,6 +2439,18 @@ function updateElements(ledType, key) {
         }
         editors["leddevice"].getEditor("root.generalOptions.hardwareLedCount").setValue(hardwareLedCount);
         break;
+
+      case "robobloq":
+        if (editors["leddevice"].getEditor("root.specificOptions.output").getValue() !== key) {
+          break;
+        }
+        if (ledProperties && ledProperties.ledCount > 0) {
+          editors["leddevice"].getEditor("root.generalOptions.hardwareLedCount").setValue(ledProperties.ledCount);
+          disableAutoResolvedGeneralOptions();
+        }
+        updateRobobloqDeviceInfo(ledProperties);
+        break;
+
       case "wled":
         updateElementsWled(ledType, key);
         break;
@@ -2441,6 +2527,39 @@ function updateElements(ledType, key) {
   }
 }
 
+function updateRobobloqDeviceInfo(deviceProperties) {
+  if (!deviceProperties || jQuery.isEmptyObject(deviceProperties)) {
+    $("#info_container_text").html(infoTextDefault);
+    return;
+  }
+
+  const details = [];
+  if (deviceProperties.physicalSize > 0) {
+    details.push({
+      label: $.i18n("conf_leds_device_info_screen_diagonal"),
+      value: deviceProperties.physicalSize + "\u2033"
+    });
+  }
+
+  if (deviceProperties.firmwareVersion) {
+    details.push({
+      label: $.i18n("conf_leds_device_info_firmware_version"),
+      value: deviceProperties.firmwareVersion
+    });
+  }
+
+  const infoContainer = $("#info_container_text").empty();
+  if (details.length > 0) {
+    const detailsList = $("<dl>").addClass("device-info-list").appendTo(infoContainer);
+    for (const detail of details) {
+      $("<dt>").text(detail.label + ":").appendTo(detailsList);
+      $("<dd>").text(detail.value).appendTo(detailsList);
+    }
+  }
+
+  infoContainer.append(infoTextDefault);
+}
+
 function showAllDeviceInputOptions(showForKey, state) {
   showInputOptionsForKey(editors["leddevice"], "generalOptions", showForKey, state);
   showInputOptionsForKey(editors["leddevice"], "specificOptions", showForKey, state);
@@ -2513,6 +2632,83 @@ function validateWledLedCount(hardwareLedCount) {
         }
       }
     }
+  }
+}
+
+// The controller the output selects: "auto" opens the first usable one.
+function selectedUsbRgbController() {
+  const output = editors["leddevice"].getEditor("root.specificOptions.output")?.getValue();
+  return usbRgbControllers.find(device => output === "auto" ? !device.error : device.path === output);
+}
+
+// Shows why discovered controllers cannot be used, such as missing access rights.
+function showUsbRgbControllerErrors(controllers) {
+  const errors = controllers.filter(device => device.error)
+    .map(device => encodeHTML($.i18n('edt_dev_spec_usbrgb_controller_error', device.vendor, device.path, device.error)));
+  if (errors.length > 0) {
+    showInfoDialog('warning', $.i18n("conf_leds_config_warning"), errors.join("<br>") + "<br><br>" + $.i18n('edt_dev_spec_usbrgb_controller_access'));
+  }
+}
+
+// Like every select of the editor the header select holds strings, the device expects an integer.
+function selectedUsbRgbHeader() {
+  return Number(editors["leddevice"].getEditor("root.specificOptions.header")?.getValue());
+}
+
+// Offers the headers of the selected controller, with their names and maximum LED counts.
+function updateUsbRgbHeaders() {
+  const headerEditor = editors["leddevice"].getEditor("root.specificOptions.header");
+  const controller = selectedUsbRgbController();
+  if (!headerEditor || !controller?.headers?.length) {
+    return;
+  }
+
+  const numbers = controller.headers.map(header => header.number);
+  const titles = controller.headers.map(header => $.i18n('edt_dev_spec_usbrgb_header_option', header.name, usbRgbMaxLeds(header) ?? header.maxLeds));
+  let header = selectedUsbRgbHeader();
+  if (!numbers.includes(header)) {
+    // Only a configured header is worth a warning, not the default of a new device.
+    if (window.serverConfig.device.type === "usbrgb") {
+      showInfoDialog('warning', $.i18n("conf_leds_config_warning"),
+        $.i18n('edt_dev_spec_usbrgb_header_unavailable', [controller.vendor, controller.board].filter(Boolean).join(" "), header, numbers[0]));
+    }
+    header = numbers[0];
+  }
+
+  updateJsonEditorSelection(editors["leddevice"], 'root.specificOptions', {
+    key: 'header',
+    addElements: {},
+    newEnumVals: numbers.map(String),
+    newTitleVals: titles,
+    newDefaultVal: String(header),
+    addSelect: false,
+    addCustom: false
+  });
+}
+
+// The most LEDs of the configured type on a header, undefined if the controller cannot drive them.
+function usbRgbMaxLeds(header) {
+  const whiteAlgorithm = editors["leddevice"].getEditor("root.specificOptions.whiteAlgorithm")?.getValue();
+  return !whiteAlgorithm || whiteAlgorithm === "white_off" ? header.maxLeds : header.maxRgbwLeds;
+}
+
+function validateUsbRgbLedCount(hardwareLedCount) {
+  const controller = selectedUsbRgbController();
+  const header = controller?.headers?.find(candidate => candidate.number === selectedUsbRgbHeader());
+  if (!header) {
+    return;
+  }
+  const maxLedCount = usbRgbMaxLeds(header);
+  if (maxLedCount === undefined) {
+    // Setting the algorithm back runs this check again, for RGB LEDs.
+    showInfoDialog('warning', $.i18n("conf_leds_config_warning"),
+      $.i18n('edt_dev_spec_usbrgb_rgbw_unsupported', [controller.vendor, controller.board].filter(Boolean).join(" "), $.i18n('edt_dev_enum_white_off')));
+    editors["leddevice"].getEditor("root.specificOptions.whiteAlgorithm").setValue("white_off");
+    return;
+  }
+  if (hardwareLedCount > maxLedCount) {
+    showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('conf_leds_error_hwled_gt_maxled', hardwareLedCount, maxLedCount, maxLedCount));
+    editors["leddevice"].getEditor("root.generalOptions.hardwareLedCount").setValue(maxLedCount);
   }
 }
 

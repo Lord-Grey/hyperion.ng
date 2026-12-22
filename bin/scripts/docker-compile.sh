@@ -1,15 +1,17 @@
 #!/bin/sh
 
 DOCKER="docker"
-SUDO="sudo"
 # Git repo url of Hyperion
 GIT_REPO_URL="https://github.com/hyperion-project/hyperion.ng.git"
 # GitHub Container Registry url
-REGISTRY_URL="ghcr.io/hyperion-project"
+REGISTRY_URL="ghcr.io"
+GHCR_USER="hyperion-project"
+GHCR_PAT=""
+
 # cmake build type
 BUILD_TYPE="Release"
 DISTRIBUTION="debian"
-CODENAME="bullseye"
+CODENAME="bookworm"
 ARCHITECTURE="amd64"
 # build packages (.deb .zip ...)
 BUILD_PACKAGES=true
@@ -53,6 +55,8 @@ echo "########################################################
 # -l, --local         # Use local code
 # -i, --incremental   # Incremental build
 # -v, --verbose       # Verbose output
+# -u, --gituser       # GitHub-user, default hyperion-project
+# -t, --gitpat        # GitHub access token, in case requried for git user
 # -- args             # Additional cmake arguments, e.g. -DHYPERION_LIGHT=ON"
 }
 
@@ -63,44 +67,67 @@ log() {
 }
 
 check_distribution() {
-    local image="$1"
-    local arch="$2"
-    local url="${REGISTRY_URL}/${image}:${CODENAME}"
+    image="$1"
+    arch="$2"
+    url="${REGISTRY_URL}/${GHCR_USER}/${image}:${CODENAME}"
 
     log "Check for distribution at: $url for architecture: $arch"
 
-    # Attempt a minimal pull (Docker handles GHCR auth if logged in)
-    if docker pull --platform "$arch" --quiet "$url" >/dev/null 2>&1; then
-        return 0
+    # Authenticate to registry if credentials are set
+    if [ -n "$GHCR_USER" ] && [ -n "$GHCR_PAT" ]; then
+        if ! printf "%s" "$GHCR_PAT" | "$DOCKER" login "${REGISTRY_URL}" -u "${GHCR_USER}" --password-stdin >/dev/null 2>&1; then
+            log "Warning: Docker login to ${REGISTRY_URL}/${GHCR_USER} failed."
+        fi
+    fi
+
+    # Attempt the pull based on _VERBOSE setting
+    if [ "${_VERBOSE:-0}" -eq 1 ]; then
+        # Live progress output to terminal
+        if "$DOCKER" pull --platform "$arch" "$url"; then
+            return 0
+        else
+            log "Pull failed for: $url"
+            return 1
+        fi
     else
-        return 1
+        # Silent pull, capture output for failure log
+        if pull_output=$("$DOCKER" pull --platform "$arch" "$url" 2>&1); then
+            return 0
+        else
+            log "Pull failed: $pull_output"
+            return 1
+        fi
     fi
 }
 
-#check sudo availability
-set +e
-${SUDO} -n true >/dev/null 2>&1
-if [ $? -ne 0 ]; then
-	SUDO=""
-fi
 set -e
 
-# Check Docker availability
-set +e
-${DOCKER} ps >/dev/null 2>&1
-if [ $? -ne 0 ]; then
-    DOCKER="${SUDO} docker"
+# This script should run as a regular host user on multi-user systems, not as root
+# or through sudo. On root-only systems (e.g. LibreELEC) where no regular
+# non-root user exists, running as root is allowed.
+has_regular_user() {
+    [ -r /etc/passwd ] && awk -F: '$3 >= 1000 && $3 < 65534 && $7 !~ /(nologin|false)$/ { found=1; exit } END { exit !found }' /etc/passwd
+}
+
+if [ "$(id -u)" -eq 0 ]; then
+    if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != "root" ]; then
+        echo "Error: do not run this script with sudo." >&2
+        echo "Run it as your normal user, who must have access to the Docker daemon." >&2
+        exit 1
+    elif has_regular_user; then
+        echo "Error: do not run this script as root or with sudo." >&2
+        echo "Run it as your normal user, who must have access to the Docker daemon." >&2
+        exit 1
+    fi
 fi
 
-echo $DOCKER
-
-if ! ${DOCKER} ps >/dev/null 2>&1; then
-    echo "Error connecting to docker:"
-    ${DOCKER} ps
-    printHelp
+# Do not silently escalate Docker commands. Configure Docker group access instead.
+if ! "$DOCKER" info >/dev/null 2>&1; then
+    echo "Error: cannot access the Docker daemon as user '$(id -un)'." >&2
+    echo "Ensure Docker is running and your user has access to /var/run/docker.sock." >&2
+    echo "If you use the docker group, log out and back in after joining it." >&2
     exit 1
 fi
-set -e
 
 echo "Compile Hyperion using Docker"
 
@@ -139,6 +166,14 @@ while [ "$#" -gt 0 ]; do
             BUILD_INCREMENTAL=true
             shift
             ;;
+        -u|--gituser)
+            GHCR_USER="$2"
+            shift 2
+            ;;
+        -t|--gitpat)
+            GHCR_PAT="$2"
+            shift 2
+            ;;            
         -v|--verbose)
             _VERBOSE=1
             shift
@@ -235,7 +270,7 @@ CODE_PATH=${BASE_PATH}
 if [ "${BUILD_LOCAL}" = "false" ]; then
     CODE_PATH="${CODE_PATH}/hyperion/"
     echo "---> Downloading Hyperion source code from ${GIT_REPO_URL}"
-    ${SUDO} rm -fr "${CODE_PATH}" >/dev/null 2>&1
+    rm -rf -- "${CODE_PATH}"
     git clone --recursive --depth 1 -q ${GIT_REPO_URL} ${CODE_PATH} || { echo "---> Failed to download Hyperion source code! Abort"; exit 1; }
 fi
 
@@ -251,54 +286,104 @@ log "---> BUILD_PATH = ${BUILD_PATH}"
 log "---> DEPLOY_DIR = ${DEPLOY_DIR}"
 log "---> DEPLOY_PATH = ${DEPLOY_PATH}"
 
+# Detect output from earlier builds that may have been run with sudo.
+# Check existing output directories (including their contents) before any
+# cleanup or build operation, so permission problems are reported clearly.
+CURRENT_UID=$(id -u)
+CURRENT_USER=$(id -un)
+check_output_ownership() {
+    output_path="$1"
+
+    if [ "$CURRENT_UID" -eq 0 ]; then
+        return 0
+    fi
+
+    if [ -e "$output_path" ]; then
+        if ! foreign_path=$(find "$output_path" -xdev ! -uid "$CURRENT_UID" -print -quit); then
+            echo "Error: cannot inspect build output permissions in '${output_path}'." >&2
+            echo "Check that your user can read and access this directory." >&2
+            exit 1
+        fi
+        if [ -n "$foreign_path" ]; then
+            foreign_owner=$(stat -c '%U:%G' "$foreign_path" 2>/dev/null || echo "unknown owner")
+            echo "Error: build output contains files not owned by user '${CURRENT_USER}':" >&2
+            echo "       ${foreign_path} (owner: ${foreign_owner})" >&2
+            echo "This commonly happens when a previous build was run with sudo." >&2
+            echo "Repair ownership, for example, with:" >&2
+            echo "  sudo chown -R ${CURRENT_USER}:$(id -gn) '${output_path}'" >&2
+            echo "Then run this script again as your normal user (without sudo)." >&2
+            exit 1
+        fi
+    fi
+}
+
+check_output_ownership "${BUILD_PATH}"
+check_output_ownership "${CODE_PATH}/deploy"
+
+# An incremental build requires an existing CMake build tree. In particular,
+# the first build (or a build directory that was cleaned manually) has no
+# CMakeCache.txt, so automatically fall back to a clean configure/build.
+if [ "${BUILD_INCREMENTAL}" = "true" ] && [ ! -f "${BUILD_PATH}/CMakeCache.txt" ]; then
+    echo "---> No CMake cache found in '${BUILD_PATH}'."
+    echo "---> Disabling incremental mode and starting a clean build instead."
+    BUILD_INCREMENTAL=false
+fi
+
 # Cleanup deploy folder
-${SUDO} rm -fr "${DEPLOY_PATH}" >/dev/null 2>&1
-${SUDO} mkdir -p "${DEPLOY_PATH}" >/dev/null 2>&1
+rm -rf -- "${DEPLOY_PATH}"
+mkdir -p -- "${DEPLOY_PATH}"
 
 # Cleanup build folder if not incremental
 if [ "${BUILD_INCREMENTAL}" != "true" ]; then
-    ${SUDO} rm -fr "${BUILD_PATH}" >/dev/null 2>&1
-    CMAKE_CMD="cmake -G Ninja -DCMAKE_BUILD_TYPE=${BUILD_TYPE} ${PLATFORM} ${BUILD_ARGS} .. &&"
+    rm -rf -- "${BUILD_PATH}"
+    CMAKE_CMD="cmake -G Ninja -DCMAKE_BUILD_TYPE=${BUILD_TYPE} ${PLATFORM} ${BUILD_ARGS} .."
 else
     echo "---> Incremental build, keep existing build folder: ${BUILD_PATH}"
     CMAKE_CMD="true"
 fi
-${SUDO} mkdir -p "${BUILD_PATH}" >/dev/null 2>&1
+mkdir -p -- "${BUILD_PATH}"
 
 NPROC=$(grep -c ^processor /proc/cpuinfo 2>/dev/null || echo 1)
 echo "---> Compiling Hyperion from source code at ${CODE_PATH} using ${NPROC} CPU cores"
 
-$DOCKER run --rm --platform=${PLATFORM_ARCHITECTURE} \
+if "$DOCKER" run --rm --user "$(id -u):$(id -g)" \
+    --platform="${PLATFORM_ARCHITECTURE}" \
     ${ENTRYPOINT_OPTION} \
     -v "${DEPLOY_PATH}:/deploy" \
     -v "${CODE_PATH}/:/source:rw" \
     -e LANG="C.UTF-8" \
     -e LC_ALL="C.UTF-8" \
-    "${REGISTRY_URL}/${DISTRIBUTION}:${CODENAME}" \
-	/bin/bash -c "mkdir -p /source/${BUILD_DIR} && cd /source/${BUILD_DIR} &&
-		${CMAKE_CMD} || exit 2 &&
-		cmake --build . ${PACKAGES} -- -j ${NPROC} || exit 3 || : &&
-		exit 0;
-		exit 1 " \
-	|| { echo "---> Hyperion compilation failed! Abort"; exit 4; }
+    -e HOME="/tmp" \
+    "${REGISTRY_URL}/${GHCR_USER}/${DISTRIBUTION}:${CODENAME}" \
+    /bin/bash -c "set -e; \
+        mkdir -p /source/${BUILD_DIR} && cd /source/${BUILD_DIR}; \
+        ${CMAKE_CMD} || exit 2; \
+        cmake --build . ${PACKAGES} -- -j ${NPROC} || exit 3"; then
+    DOCKERRC=0
+else
+    DOCKERRC=$?
+fi
 
-DOCKERRC=$?
-
-# Set ownership using POSIX-safe method
-OWNER=$(id -u):$(id -g)
-${SUDO} chown -fR "$OWNER" "${BUILD_PATH}"
-
-if [ ${DOCKERRC} -eq 0 ]; then
-    if [ "${BUILD_LOCAL}" = "true" ]; then
+if [ "$DOCKERRC" -eq 0 ]; then
+    if [ "$BUILD_LOCAL" = "true" ]; then
         echo "---> Find compiled binaries in: ${BUILD_PATH}/bin"
     fi
-    if [ "${BUILD_PACKAGES}" = "true" ]; then
+
+    if [ "$BUILD_PACKAGES" = "true" ]; then
         echo "---> Copying packages to host folder: ${DEPLOY_PATH}"
-        ${SUDO} cp ${BUILD_PATH}/Hyperion-* "${DEPLOY_PATH}" 2>/dev/null
+        
+        # Safely copy matching packages if they exist
+        for pkg in "${BUILD_PATH}"/Hyperion-*; do
+            if [ -e "$pkg" ]; then
+                cp -R -- "$pkg" "${DEPLOY_PATH}/"
+            fi
+        done
+
         echo "---> Find deployment packages in: ${DEPLOY_PATH}"
-        ${SUDO} chown -fR "$OWNER" "${DEPLOY_PATH}"
     fi
+else
+    echo "---> Hyperion compilation failed with exit code [${DOCKERRC}]! Abort"
 fi
 
 echo "---> Script finished [${DOCKERRC}]"
-exit ${DOCKERRC}
+exit "$DOCKERRC"

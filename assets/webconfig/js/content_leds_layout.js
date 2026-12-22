@@ -18,6 +18,14 @@ const ledLayout = (() => {
     return finalLedArray;
   }
 
+  // LEDs without an area (all values 0): they occupy a position in the LED chain, but see nothing of the picture.
+  // Only whole, non-negative counts make sense; anything else counts as 0.
+  function createBlackLeds(count) {
+    const number = Number(count);
+    const length = Number.isFinite(number) ? Math.max(0, Math.trunc(number)) : 0;
+    return Array.from({ length }, () => ({ hmax: 0, hmin: 0, vmax: 0, vmin: 0 }));
+  }
+
   function rotateArray(array, times) {
     // Only whole positions make sense, and a fractional count never reaches 0 in the loops below
     // (e.g. 22.5 -> ... -> 0.5 -> -0.5 -> ... would never end).
@@ -204,7 +212,13 @@ const ledLayout = (() => {
     if (params.reverse)
       ledLayout.reverse();
 
-    return createFinalArray(ledLayout);
+    // Black LEDs before and/or after the frame, e.g. for LEDs of the strip that do not belong to the frame.
+    // They stay at the very start/end, independent of position and reverse.
+    return [
+      ...createBlackLeds(params.startPadding),
+      ...createFinalArray(ledLayout),
+      ...createBlackLeds(params.endPadding)
+    ];
   }
 
   return {
@@ -213,7 +227,7 @@ const ledLayout = (() => {
         ledstop: 0, ledsleft: 0, ledsright: 0, ledsbottom: 0,
         ledsglength: 0, ledsgpos: 0, position: 0,
         ledsHDepth: 0.08, ledsVDepth: 0.05, overlap: 0,
-        edgeVGap: 0,
+        edgeVGap: 0, startPadding: 0, endPadding: 0,
         ptblh: 0, ptblv: 1, ptbrh: 1, ptbrv: 1,
         pttlh: 0, pttlv: 0, pttrh: 1, pttrv: 0,
         reverse: false

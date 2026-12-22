@@ -14,6 +14,86 @@
 
 #include <exception>
 
+namespace {
+
+QByteArray fallbackMimeTypeForExtension(const QString &suffix)
+{
+	if (suffix == QStringLiteral("html") || suffix == QStringLiteral("htm"))
+	{
+		return QByteArrayLiteral("text/html; charset=utf-8");
+	}
+	if (suffix == QStringLiteral("css"))
+	{
+		return QByteArrayLiteral("text/css; charset=utf-8");
+	}
+	if (suffix == QStringLiteral("js") || suffix == QStringLiteral("mjs") || suffix == QStringLiteral("cjs"))
+	{
+		return QByteArrayLiteral("text/javascript; charset=utf-8");
+	}
+	if (suffix == QStringLiteral("json") || suffix == QStringLiteral("map"))
+	{
+		return QByteArrayLiteral("application/json; charset=utf-8");
+	}
+	if (suffix == QStringLiteral("svg"))
+	{
+		return QByteArrayLiteral("image/svg+xml");
+	}
+	if (suffix == QStringLiteral("png"))
+	{
+		return QByteArrayLiteral("image/png");
+	}
+	if (suffix == QStringLiteral("jpg") || suffix == QStringLiteral("jpeg"))
+	{
+		return QByteArrayLiteral("image/jpeg");
+	}
+	if (suffix == QStringLiteral("gif"))
+	{
+		return QByteArrayLiteral("image/gif");
+	}
+	if (suffix == QStringLiteral("ico"))
+	{
+		return QByteArrayLiteral("image/x-icon");
+	}
+	if (suffix == QStringLiteral("woff"))
+	{
+		return QByteArrayLiteral("font/woff");
+	}
+	if (suffix == QStringLiteral("woff2"))
+	{
+		return QByteArrayLiteral("font/woff2");
+	}
+
+	return QByteArrayLiteral("application/octet-stream");
+}
+
+QByteArray resolveMimeType(const QString &fileName, const QMimeDatabase *mimeDb)
+{
+	if (mimeDb != nullptr)
+	{
+		const QMimeType mime = mimeDb->mimeTypeForFile(fileName, QMimeDatabase::MatchExtension);
+
+		#if ((QT_VERSION >= QT_VERSION_CHECK(5, 15, 0) && QT_VERSION < QT_VERSION_CHECK(5, 15, 11)) || \
+			 (QT_VERSION >= QT_VERSION_CHECK(6, 2, 0) && QT_VERSION < QT_VERSION_CHECK(6, 5, 0)))
+		// Workaround https://bugreports.qt.io/browse/QTBUG-97392 for affected Qt versions
+		if (mime.name() == QStringLiteral("application/x-extension-html"))
+		{
+			return QByteArrayLiteral("text/html; charset=utf-8");
+		}
+		#endif
+
+		const QByteArray mimeName = mime.name().toLocal8Bit();
+		if (mime.isValid() && !mime.isDefault() && !mimeName.isEmpty() &&
+			mime.name() != QStringLiteral("application/octet-stream"))
+		{
+			return mimeName;
+		}
+	}
+
+	const QString suffix = QFileInfo(fileName).suffix().toLower();
+	return fallbackMimeTypeForExtension(suffix);
+}
+}
+
 StaticFileServing::StaticFileServing (QObject * parent)
 	:  QObject   (parent)
 	, _baseUrl ()
@@ -71,7 +151,7 @@ void StaticFileServing::printErrorToReply (QtHttpReply * reply, QtHttpReply::Sta
 	}
 	else
 	{
-		reply->appendRawData (QString(QString::number(code) + " - " +errorMessage.toLocal8Bit()).toHtmlEscaped().toLocal8Bit());
+		reply->appendRawData (QString(QString::number(static_cast<int>(code)) + " - " + errorMessage.toLocal8Bit()).toHtmlEscaped().toLocal8Bit());
 	}
 
 	if (errorPageFooter.open (QFile::ReadOnly))
@@ -102,7 +182,7 @@ void StaticFileServing::onRequestNeedsReply (QtHttpRequest * request, QtHttpRepl
 				catch(std::exception &e)
 				{
 					Error(_log,"Exception while executing cgi %s :  %s", path.toStdString().c_str(), e.what());
-					printErrorToReply (reply, QtHttpReply::InternalError, "script failed (" % path % ")");
+					printErrorToReply (reply, QtHttpReply::StatusCode::InternalError, "script failed (" % path % ")");
 				}
 				return;
 			}
@@ -133,34 +213,25 @@ void StaticFileServing::onRequestNeedsReply (QtHttpRequest * request, QtHttpRepl
 		QFile file(_baseUrl % "/" % path);
 		if (file.exists())
 		{
-			QMimeType mime = _mimeDb->mimeTypeForFile (file.fileName ());
-			if (file.open (QFile::ReadOnly)) {
-				QByteArray data = file.readAll ();
-
-				// Workaround https://bugreports.qt.io/browse/QTBUG-97392
-				if (mime.name() == QStringLiteral("application/x-extension-html"))
-				{
-					reply->addHeader ("Content-Type", "text/html");
-				}
-				else
-				{
-					reply->addHeader ("Content-Type", mime.name().toLocal8Bit());
-				}
-				reply->appendRawData (data);
-				file.close ();
+			if (file.open(QFile::ReadOnly))
+			{
+				QByteArray data = file.readAll();
+				reply->addHeader("Content-Type", resolveMimeType(file.fileName(), _mimeDb));
+				reply->appendRawData(data);
+				file.close();
 			}
 			else
 			{
-				printErrorToReply (reply, QtHttpReply::Forbidden ,"Requested file: " % path);
+				printErrorToReply(reply, QtHttpReply::StatusCode::Forbidden, "Requested file: " % path);
 			}
 		}
 		else
 		{
-			printErrorToReply (reply, QtHttpReply::NotFound, "Requested file: " % path);
+			printErrorToReply (reply, QtHttpReply::StatusCode::NotFound, "Requested file: " % path);
 		}
 	}
 	else
 	{
-		printErrorToReply (reply, QtHttpReply::MethodNotAllowed,"Unhandled HTTP/1.1 method " % command);
+		printErrorToReply (reply, QtHttpReply::StatusCode::MethodNotAllowed,"Unhandled HTTP/1.1 method " % command);
 	}
 }

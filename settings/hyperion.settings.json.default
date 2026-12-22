@@ -140,7 +140,8 @@
 			"borderFrameCnt": 50,
 			"maxInconsistentCnt": 10,
 			"blurRemoveCnt": 1,
-			"mode": "default"
+			"mode": "default",
+			"keepAxisMapping": false
 		},
 		"boblightServer": {
 			"enable": false,
@@ -169,6 +170,8 @@
 					"gammaBlue": 2.2,
 					"backlightThreshold": 0,
 					"backlightColored": false,
+					"turnOnThreshold": 0,
+					"turnOffThreshold": 0,
 					"brightness": 100,
 					"brightnessCompensation": 100,
 					"saturationGain": 1.0,
@@ -216,6 +219,8 @@
 				"gpos": 0,
 				"position": 0,
 				"reverse": false,
+				"startPadding": 0,
+				"endPadding": 0,
 				"advanced": {
 					"hdepth": 8,
 					"vdepth": 5,

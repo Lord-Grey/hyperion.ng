@@ -85,8 +85,12 @@
 #endif
 
 namespace {
-	// The following line ensures that the GlobalSignals singleton is created when the library is loaded
-	[[maybe_unused]] const auto ensureGlobalSignalsInitialized = GlobalSignals::getInstance();
+	// Ensure the GlobalSignals singleton is created when the library is loaded.
+	// Using a struct with a constructor avoids any "unused variable" static analysis warnings.
+	struct GlobalSignalsInitializer {
+		GlobalSignalsInitializer() { (void)GlobalSignals::getInstance(); }
+	};
+	const GlobalSignalsInitializer globalSignalsInitializer;
 }
 
 HyperionDaemon* HyperionDaemon::daemon = nullptr;
@@ -594,9 +598,8 @@ void HyperionDaemon::startEventServices()
 	_eventScheduler->handleSettingsUpdate(settings::SCHEDEVENTS, getSetting(settings::SCHEDEVENTS));
 	connect(this, &HyperionDaemon::settingsChanged, _eventScheduler.get(), &EventScheduler::handleSettingsUpdate);
 
-	_osEventHandler.reset(new OsEventHandler());
-	_osEventHandler->handleSettingsUpdate(settings::OSEVENTS, getSetting(settings::OSEVENTS));
-	connect(this, &HyperionDaemon::settingsChanged, _osEventHandler.get(), &OsEventHandler::handleSettingsUpdate);
+	OsEventHandler::getInstance()->handleSettingsUpdate(settings::OSEVENTS, getSetting(settings::OSEVENTS));
+	connect(this, &HyperionDaemon::settingsChanged, OsEventHandler::getInstance().get(), &OsEventHandler::handleSettingsUpdate);
 
 #if defined(ENABLE_CEC)
 	_cecHandlerThread.reset(new QThread());
@@ -623,7 +626,8 @@ void HyperionDaemon::stopEventServices()
 	);
 #endif
 
-	_osEventHandler.reset(nullptr);
+	OsEventHandler::destroyInstance();
+
 	_eventScheduler.reset(nullptr);
 
 	// Destroy EventHandler singleton explicitly during shutdown
@@ -725,7 +729,7 @@ void HyperionDaemon::handleSettingsUpdate(settings::type settingsType, const QJs
 
 void HyperionDaemon::updateScreenGrabbers(const QJsonDocument& grabberConfig)
 {
-#if !defined(ENABLE_DISPMANX) && !defined(ENABLE_OSX) && !defined(ENABLE_FB) && !defined(ENABLE_X11) && !defined(ENABLE_XCB) && !defined(ENABLE_AMLOGIC) && !defined(ENABLE_QT) && !defined(ENABLE_DX) && !defined(ENABLE_DDA) && !defined(ENABLE_DRM)
+#if !defined(ENABLE_DISPMANX) && !defined(ENABLE_OSX) && !defined(ENABLE_FB) && !defined(ENABLE_X11) && !defined(ENABLE_XCB) && !defined(ENABLE_AMLOGIC) && !defined(ENABLE_QT) && !defined(ENABLE_DX) && !defined(ENABLE_DDA) && !defined(ENABLE_DRM) && !defined(ENABLE_WAYLAND) && !defined(ENABLE_GAMESCOPE)
 	_screenGrabber.reset();
 	Info(_log, "No screen capture supported on this platform");
 	return;
@@ -814,6 +818,18 @@ void HyperionDaemon::updateScreenGrabbers(const QJsonDocument& grabberConfig)
 			startGrabber<XcbWrapper>(_screenGrabber, grabberConfig);
 		}
 #endif
+#ifdef ENABLE_WAYLAND
+		else if (type == "wayland")
+		{
+			startGrabber<WaylandWrapper>(_screenGrabber, grabberConfig);
+		}
+#endif
+#ifdef ENABLE_GAMESCOPE
+		else if (type == "gamescope")
+		{
+			startGrabber<GamescopeWrapper>(_screenGrabber, grabberConfig);
+		}
+#endif
 		else
 		{
 			_screenGrabber.reset();
@@ -886,8 +902,16 @@ QString HyperionDaemon::evalScreenGrabberType()
 		}
 		else
 		{
-			// x11 -> if DISPLAY is set
+			// wayland -> if WAYLAND_DISPLAY is set (X11 capture does not work there, even with XWayland)
 			QByteArray const envDisplay = qgetenv("DISPLAY");
+#ifdef ENABLE_WAYLAND
+			if (!qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"))
+			{
+				type = "wayland";
+			}
+			else
+#endif
+			// x11 -> if DISPLAY is set
 			if (!envDisplay.isEmpty())
 			{
 #if defined(ENABLE_X11)

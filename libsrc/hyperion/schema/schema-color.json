@@ -8,7 +8,7 @@
 		"imageProcessing": {
 			"required": true,
 			"$ref": "schema-imageProcessing.json",
-			"propertyOrder": 1			
+			"propertyOrder": 1
 		},
 		"channelAdjustment": {
 			"type": "array",

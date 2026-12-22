@@ -24,6 +24,7 @@ class SysTray : public QSystemTrayIcon
 
 public:
 	explicit SysTray(HyperionDaemon* hyperiond);
+	~SysTray() override;
 
 private slots:
 
@@ -57,7 +58,7 @@ private:
 	void handleInstanceStarted(quint8 instance);
 	void handleInstanceStopped(quint8 instance);
 
-	QAction *createAction(const QString &text, const QString &iconPath, const std::function<void()> &method);
+	QAction *createAction(const QString &text, const QString &iconPath, const std::function<void()> &method, QObject* parent = nullptr);
 
 	// Helper Methods
 	void setupConnections();
@@ -68,6 +69,14 @@ private:
 	///
 	/// @brief Checks whether Hyperion should start at Windows system start.
 	/// @return True on success, otherwise false
+	///
+	bool getCurrentAutorunState();
+#endif
+
+#ifdef __APPLE__
+	///
+	/// @brief Checks whether Hyperion should start at macOS login (via a per-user LaunchAgent).
+	/// @return True if autostart is enabled for this executable, otherwise false
 	///
 	bool getCurrentAutorunState();
 #endif
@@ -92,7 +101,12 @@ private:
 	QAction* _autorunAction;
 #endif
 
+#ifdef __APPLE__
+	QAction* _autorunAction;
+#endif
+
 	QColorDialog _colorDlg;
+	quint8 _colorDialogInstance = 0;
 };
 
 #endif // SYSTRAY_H

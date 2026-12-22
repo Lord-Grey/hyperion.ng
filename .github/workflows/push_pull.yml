@@ -22,9 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         debian: [
-          { codename: [ 'bullseye', 'Bullseye' ] },
           { codename: [ 'bookworm', 'Bookworm' ] },
-          { codename: [ 'trixie', 'Trixie' ] }
+          { codename: [ 'trixie', 'Trixie' ] },
+          { codename: [ 'forky', 'Forky' ] }
         ]
     uses: ./.github/workflows/debian.yml
     secrets: inherit
@@ -32,7 +32,7 @@ jobs:
       codename: ${{ matrix.debian.codename[0] }}
       event_name: ${{ github.event_name }}
       pull_request_number: ${{ github.event.pull_request.number }}
-      publish: ${{ startsWith(github.event.ref, 'refs/tags') && matrix.debian.codename[0] == 'bullseye' }}
+      publish: ${{ startsWith(github.event.ref, 'refs/tags') && matrix.debian.codename[0] == 'bookworm' }}
 
   # Build macOS Artifacts
   macos:
@@ -62,7 +62,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: ⬇ Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: 🔧 Prepare
         run: |
@@ -76,7 +76,7 @@ jobs:
           path: all-artifacts
 
       - name: 📦 Upload
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: Hyperion ${{ env.VERSION }}
           tag_name: ${{ env.TAG }}

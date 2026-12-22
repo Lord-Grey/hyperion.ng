@@ -83,6 +83,14 @@ sudo apt-get install libglib2.0-dev libdrm-dev
 sudo apt-get install libxrandr-dev libxrender-dev libxcb-image0-dev libxcb-util0-dev libxcb-shm0-dev libxcb-render0-dev libxcb-randr0-dev
 ```
 
+**For Linux Wayland grabber support**
+
+The Wayland grabber captures the screen through the xdg-desktop-portal ScreenCast interface and PipeWire, so it needs a running portal (e.g. `xdg-desktop-portal-kde`, `-gnome` or `-wlr`) and PipeWire in the session. It is enabled with `-DENABLE_WAYLAND=ON`. The screen is chosen once in the desktop's own dialog; the choice is stored and reused on the next start.
+
+```console
+sudo apt-get install libpipewire-0.3-dev libspa-0.2-dev
+```
+
 **For Linux CEC support**
 
 ```console
@@ -119,6 +127,10 @@ sudo dnf -y groupinstall "Development Tools"
 sudo dnf install ninja-build python3-devel qt-devel qt6-qtbase-devel qt6-qtserialport-devel qt6-qtwebsockets-devel xrandr xcb-util-image-devel qt5-qtx11extras-devel alsa-lib-devel turbojpeg-devel libusb-devel xcb-util-devel dbus-devel openssl-devel fedora-packager rpmdevtools gcc libcec-devel libftdi1-dev libdrm-devel
 ```
 After installing the dependencies, you can continue with the compile instructions later on this page (the more detailed way..).
+
+## LibreElec
+
+See [Compile How-To under LibreElec.md](CompileHowToUnderLibreElec.md).
 
 ## macOS
 To install on OS X you either need [Homebrew](https://brew.sh/) or [Macport](https://www.macports.org/) but Homebrew is the recommended way to install the packages. To use Homebrew, XCode is required as well, use `brew doctor` to check your install.

@@ -154,6 +154,34 @@
 				"grid_columns": 12
 			}
 		},
+		"turnOnThreshold": {
+			"type": "integer",
+			"format": "range",
+			"title": "edt_conf_color_turnOnThreshold_title",
+			"required": true,
+			"minimum": 0,
+			"maximum": 255,
+			"default": 0,
+			"propertyOrder": 14,
+			"options": {
+				"infoText": "edt_conf_color_turnOnThreshold_expl",
+				"grid_columns": 12
+			}
+		},
+		"turnOffThreshold": {
+			"type": "integer",
+			"format": "range",
+			"title": "edt_conf_color_turnOffThreshold_title",
+			"required": true,
+			"minimum": 0,
+			"maximum": 255,
+			"default": 0,
+			"propertyOrder": 15,
+			"options": {
+				"infoText": "edt_conf_color_turnOffThreshold_expl",
+				"grid_columns": 12
+			}
+		},
 		"brightness": {
 			"type": "integer",
 			"format": "range",
@@ -164,7 +192,7 @@
 			"step": 1,
 			"default": 100,
 			"append": "edt_append_percent",
-			"propertyOrder": 14,
+			"propertyOrder": 16,
 			"options": {
 				"infoText": "edt_conf_color_brightness_expl",
 				"grid_columns": 12
@@ -180,7 +208,7 @@
 			"step": 1,
 			"default": 0,
 			"append": "edt_append_percent",
-			"propertyOrder": 15,
+			"propertyOrder": 17,
 			"options": {
 				"infoText": "edt_conf_color_brightnessComp_expl",
 				"grid_columns": 12
@@ -195,7 +223,7 @@
 			"maximum": 10.0,
 			"step": 0.1,
 			"default": 1.0,
-			"propertyOrder": 16,
+			"propertyOrder": 18,
 			"options": {
 				"infoText": "edt_conf_color_brightnessGain_expl",
 				"grid_columns": 12
@@ -211,7 +239,7 @@
 			"step": 100,
 			"default": 6600,
 			"append": "edt_append_kelvin",
-			"propertyOrder": 17,
+			"propertyOrder": 19,
 			"options": {
 				"infoText": "edt_conf_color_temperature_expl",
 				"grid_columns": 12
@@ -226,7 +254,7 @@
 			"maximum": 100.0,
 			"step": 0.05,
 			"default": 2.2,
-			"propertyOrder": 18,
+			"propertyOrder": 20,
 			"options": {
 				"infoText": "edt_conf_color_gammaRed_expl",
 				"grid_columns": 12
@@ -241,7 +269,7 @@
 			"maximum": 100.0,
 			"step": 0.05,
 			"default": 2.2,
-			"propertyOrder": 19,
+			"propertyOrder": 21,
 			"options": {
 				"infoText": "edt_conf_color_gammaGreen_expl",
 				"grid_columns": 12
@@ -256,7 +284,7 @@
 			"maximum": 100.0,
 			"step": 0.05,
 			"default": 2.2,
-			"propertyOrder": 20,
+			"propertyOrder": 22,
 			"options": {
 				"infoText": "edt_conf_color_gammaBlue_expl",
 				"grid_columns": 12

@@ -17,6 +17,7 @@
 		<file alias="schema-philipshue">schemas/schema-philipshue.json</file>
 		<file alias="schema-piblaster">schemas/schema-piblaster.json</file>
 		<file alias="schema-rawhid">schemas/schema-rawhid.json</file>
+		<file alias="schema-robobloq">schemas/schema-robobloq.json</file>
 		<file alias="schema-sedu">schemas/schema-sedu.json</file>
 		<file alias="schema-sk6812spi">schemas/schema-sk6812spi.json</file>
 		<file alias="schema-sk6822spi">schemas/schema-sk6822spi.json</file>
@@ -29,6 +30,7 @@
 		<file alias="schema-udph801">schemas/schema-h801.json</file>
 		<file alias="schema-udpraw">schemas/schema-udpraw.json</file>
 		<file alias="schema-udpddp">schemas/schema-udpddp.json</file>
+		<file alias="schema-usbrgb">schemas/schema-usbrgb.json</file>
 		<file alias="schema-ws2801">schemas/schema-ws2801.json</file>
 		<file alias="schema-ws2812spi">schemas/schema-ws2812spi.json</file>
 		<file alias="schema-apa104">schemas/schema-apa104.json</file>

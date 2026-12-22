@@ -116,6 +116,13 @@
 				}
 			},
 			"propertyOrder": 7
+		},
+		"keepAxisMapping": {
+			"type": "boolean",
+			"format": "checkbox",
+			"title": "edt_conf_bb_keepAxisMapping_title",
+			"default": false,
+			"propertyOrder": 8
 		}
 	},
 	"additionalProperties": false
