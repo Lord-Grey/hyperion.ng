@@ -1,6 +1,6 @@
 <RCC>
 	<qresource prefix="/">
-		<file alias="hyperion_default.settings">${CMAKE_BINARY_DIR}/settings/hyperion.settings.json.default</file>
+		<file alias="hyperion_default.settings">${CMAKE_BINARY_DIR}/settings/hyperion.settings.defaults.json</file>
 		${HYPERION_RES}
 	</qresource>
 </RCC>

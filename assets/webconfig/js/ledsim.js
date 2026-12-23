@@ -92,59 +92,59 @@ $(document).ready(function () {
 
 //TODO: Combine with LED-Preview
 
-    // dialog = $("#ledsim_dialog").dialog({
-    //   uiLibrary: 'bootstrap',
-    //   resizable: true,
-    //   modal: false,
-    //   minWidth: 350,
-    //   width: ledsim_width,
-    //   minHeight: 400,
-    //   height: ledsim_height,
-    //   closeOnEscape: true,
-    //   autoOpen: false,
-    //   title: $.i18n('main_ledsim_title'),
-    //   resize: function (e) {
-    //     updateLedLayout();
-    //   },
-    //   opened: function (e) {
+    dialog = $("#ledsim_dialog").dialog({
+      uiLibrary: 'bootstrap',
+      resizable: true,
+      modal: false,
+      minWidth: 350,
+      width: ledsim_width,
+      minHeight: 400,
+      height: ledsim_height,
+      closeOnEscape: true,
+      autoOpen: false,
+      title: $.i18n('main_ledsim_title'),
+      resize: function (e) {
+        updateLedLayout();
+      },
+      opened: function (e) {
 
-    //     const titleText = $.i18n('main_ledsim_title') + " - " + getCurrentInstanceName();
-    //     $(this).get(0).querySelector(".modal-title").textContent = titleText;
+        const titleText = $.i18n('main_ledsim_title') + " - " + getCurrentInstanceName();
+        $(this).get(0).querySelector(".modal-title").textContent = titleText;
 
-    //     if (!lC) {
-    //       updateLedLayout();
-    //       lC = true;
-    //     }
-    //     modalOpened = true;
+        if (!lC) {
+          updateLedLayout();
+          lC = true;
+        }
+        modalOpened = true;
 
-    //     setClassByBool('#leds_toggle', toggleLeds, "btn-danger", "btn-success");
-    //     if ($('#leds_toggle').hasClass('btn-success'))
-    //       requestLedColorsStart();
+        setClassByBool('#leds_toggle', toggleLeds, "btn-danger", "btn-success");
+        if ($('#leds_toggle').hasClass('btn-success'))
+          requestLedColorsStart();
 
-    //     setClassByBool('#leds_toggle_live_video', window.imageStreamActive, "btn-danger", "btn-success");
-    //     if ($('#leds_toggle_live_video').hasClass('btn-success'))
-    //       requestLedImageStart();
-    //   },
-    //   closed: function (e) {
-    //     modalOpened = false;
-    //     lC = false;
-    //   },
-    //   resizeStop: function (e) {
-    //     setStorage("ledsim_width", $("#ledsim_dialog").outerWidth());
-    //     setStorage("ledsim_height", $("#ledsim_dialog").outerHeight());
-    //   }
-    // });
-    // // apply new configuration
-    // $(window.hyperion).on("serverConfig_updated", function (event) {
-    //   grabberConfig = window.serverConfig?.grabberV4L2 ?? {};
-    //   leds = window.serverConfig?.leds;
+        setClassByBool('#leds_toggle_live_video', window.imageStreamActive, "btn-danger", "btn-success");
+        if ($('#leds_toggle_live_video').hasClass('btn-success'))
+          requestLedImageStart();
+      },
+      closed: function (e) {
+        modalOpened = false;
+        lC = false;
+      },
+      resizeStop: function (e) {
+        setStorage("ledsim_width", $("#ledsim_dialog").outerWidth());
+        setStorage("ledsim_height", $("#ledsim_dialog").outerHeight());
+      }
+    });
+    // apply new configuration
+    $(window.hyperion).on("serverConfig_updated", function (event) {
+      grabberConfig = window.serverConfig?.grabberV4L2 ?? {};
+      leds = window.serverConfig?.leds;
 
-    //   if (Array.isArray(leds) && leds.length > 0) {
-    //     updateLedLayout();
-    //   } else {
-    //     console.warn("LED configuration is missing or empty. Skipping updateLedLayout.");
-    //   }
-    // });
+      if (Array.isArray(leds) && leds.length > 0) {
+        updateLedLayout();
+      } else {
+        console.warn("LED configuration is missing or empty. Skipping updateLedLayout.");
+      }
+    });
   });
 
   function printLedsToCanvas(colors) {
