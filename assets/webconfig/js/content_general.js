@@ -13,7 +13,7 @@ $(document).ready(function () {
 
   function initializeUI() {
 
-    createSystemSection("general", "edt_conf_gen_heading_title", globalThis.schema.general.properties, "fa-wrench", "conf_general_intro", "generalHelpPanelId");
+    createSystemSection("general", "edt_conf_gen_heading_title", globalThis.schema.general.properties, "fa-sliders", "conf_general_intro", "generalHelpPanelId");
 
     createSection("instance", "conf_general_inst_title", '', "mdi mdi-lightbulb-group", "conf_general_inst_desc", false, 'card-instance');
     createBootstrapTable('instanceTableHead', 'instanceTableBody', 'editor_body_instance', {
@@ -34,7 +34,7 @@ $(document).ready(function () {
     const $instanceFooter = $instanceFooterButton.closest('.card-footer');
     $instanceFooter.empty();
 
-    createSystemSection("import", "conf_general_impexp_title", '', "fa-wrench", "conf_general_impexp_l1", false);
+    createSystemSection("import", "conf_general_impexp_title", '', "fa-database", "conf_general_impexp_l1", false);
     const $importBody = $('#editor_body_import');
     const $importFooterButton = $('#btn_submit_import');
     const $importFooter = $importFooterButton.closest('.card-footer');
