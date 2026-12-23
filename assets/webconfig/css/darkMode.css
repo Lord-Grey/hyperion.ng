@@ -162,28 +162,15 @@ tr:hover td {
     border-bottom: 1px solid #424242;
 }
 
-.sidebar ul li a.active{
-    background-color: #424242;
-}
-
-.sidebar ul li a:hover{
-    background-color: #424242;
-}
-
-.sidebar ul li a:focus{
+#side-menu .nav-link.active,
+#side-menu .nav-link:hover,
+#side-menu .nav-link:focus {
     background-color: #424242;
 }
 
 /*Navigation Topbar*/
-.navbar-top-links li a:hover {
-    background-color: #424242;
-}
-
-.navbar-top-links li a:focus {
-    background-color: #424242;
-}
-
-.nav .open>a, .nav .open>a:hover, .nav .open>a:focus {
+#top-navbar .nav-link:hover,
+#top-navbar .nav-link:focus {
     background-color: #424242;
 }
 
@@ -192,7 +179,8 @@ tr:hover td {
     border-color: #424242;
 }
 
-.dropdown-menu>li>a {
+.dropdown-menu > li > a,
+.dropdown-menu .dropdown-item {
     color: #DDDDDD;
 }
 
@@ -382,36 +370,14 @@ button.close:hover {
     background-color: #424242;
 }
 
-.navbar-top-links .dropdown-menu li a:hover{
+#top-navbar .dropdown-menu .dropdown-item:hover,
+#top-navbar .dropdown-menu .dropdown-item:focus {
     background-color: #424242;
     color: #5db6ff;
 }
 
-/*navbar fixes*/
-.navbar-top-links {
-    display: table;
-}
-
-.navbar-top-links>li {
-    display: table-cell;
-}
-
-.navbar-top-links li a {
-    text-align: center;
-}
-
-.navbar-top-links li ul a {
-    text-align: left;
-}
-
 .navbar-default .navbar-toggle > .icon-bar {
     background-color: #DDDDDD !important;
-}
-
-.navbar-top-links .dropdown-alerts {
-    position: fixed;
-    top: auto;
-    margin: 0 auto;
 }
 
 /* additinal changes + fixes */

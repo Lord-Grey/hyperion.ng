@@ -32,65 +32,37 @@ body {
   }
 
   #main-nav {
-    position: absolute !important;
+    position: sticky;
+    top: 85px;
+    align-self: flex-start;
+    max-height: calc(100vh - 85px);
+    overflow-y: auto;
   }
 
-  .navbar-top-links li a>.fa {
+  #top-navbar .nav-link {
+    min-height: 84px;
+  }
+
+  #top-navbar .nav-link > .fa {
     font-size: 22px;
   }
 }
 
 /*mobile nav*/
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   #wrapper {
     padding: 0px;
   }
 
-  .navbar-toggler {
-    position: fixed;
-    right: 0px;
+  #main-nav.offcanvas-md {
+    --bs-offcanvas-width: 280px;
   }
 
-  #main-nav {
-    position: fixed;
-    right: -200px;
+  #top-navbar .nav-link {
+    min-height: 44px;
+    padding: 0.5rem 0.6rem;
+    font-size: 18px;
   }
-}
-
-.navbar-toggler .icon-bar {
-  background-color: #4c4c4c !important;
-  width: 22px;
-  transition: all 0.2s;
-}
-
-.navbar-toggler .top-bar {
-  transform: rotate(45deg);
-  transform-origin: 10% 10%;
-}
-
-.navbar-toggler .middle-bar {
-  opacity: 0;
-}
-
-.navbar-toggler .bottom-bar {
-  transform: rotate(-45deg);
-  transform-origin: 10% 90%;
-}
-
-.navbar-toggler.collapsed {
-  background-color: #d0d0d0;
-}
-
-.navbar-toggler.collapsed .top-bar {
-  transform: rotate(0);
-}
-
-.navbar-toggler.collapsed .middle-bar {
-  opacity: 1;
-}
-
-.navbar-toggler.collapsed .bottom-bar {
-  transform: rotate(0);
 }
 
 
@@ -134,43 +106,39 @@ table.first_cell_borderless td:first-child {
   padding-top: 0;
 }
 
-.sidebar {
-  margin-top: 85px;
-}
-
 .dropdown {
   font-size: 18px;
-}
-
-@media (max-width: 767px) {
-  .sidebar {
-    margin-top: 0px;
-    padding-top: 0px !important;
-  }
 }
 
 .page-header {
   margin-top: 0px;
 }
 
-.navbar-top-links li a {
-  min-height: 84px;
+[data-bs-theme="light"] #top-navbar {
+  --bs-nav-link-color: #303030;
+}
+
+#top-navbar .nav-link {
   display: flex;
   align-items: center;
 }
 
-.navbar-light li a {
-  color: #303030 !important;
-}
-
-.sidebar ul li a.active {
+#side-menu .nav-link.active {
   padding-left: 5px;
   border-left: 10px solid #0E83E7;
 }
 
-.sidebar ul li ul li a.active {
+#side-menu .collapse .nav-link.active {
   padding-left: 27px;
   border-left: 10px solid #0E83E7;
+}
+
+#side-menu [data-bs-toggle="collapse"] .fa-caret-down {
+  transition: transform 0.2s ease;
+}
+
+#side-menu [data-bs-toggle="collapse"][aria-expanded="true"] .fa-caret-down {
+  transform: rotate(180deg);
 }
 
 .itbody td:not(:first-child) {

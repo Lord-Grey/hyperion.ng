@@ -14,7 +14,7 @@
       <div class="dropdown">
         <a id="active_instance_dropdown" class="dropdown-toggle" data-bs-toggle="dropdown" href="#"
           style="text-decoration:none;display:flex;align-items:center;">
-          <span class="mdi mdi-lightbulb-group me-1""></span>
+          <span class="mdi mdi-lightbulb-group me-1"></span>
           <div id="active_instance_friendly_name"></div>
         </a>
         <ul id="hyp_inst_listing" class="dropdown-menu" style="cursor:pointer;"></ul>
@@ -89,4 +89,7 @@
       </div>
     </div>
   </div>
-  <script type="module" src="/js/content_leds.js"></script>
+  <script type="module">
+    import { initLedsPage } from '/js/content_leds.js';
+    initLedsPage();
+  </script>

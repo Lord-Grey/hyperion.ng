@@ -25,8 +25,8 @@ $(document).ready(function () {
 
   if (!storageComp()) {
     showInfoDialog('warning', "Can't store settings", "Your browser doesn't support localStorage. You can't save a specific language setting (fallback to 'auto detection') and access level (fallback to 'default'). Some wizards may be hidden. You could still use the webinterface without further issues");
-    $('#language-select').prop("disabled", true);
-    $('#btn_setaccess').prop("disabled", true);
+    $('#btn_setlang button').prop("disabled", true);
+    $('#btn_setaccess button').prop("disabled", true);
   }
 
   initLanguageSelection();
@@ -40,7 +40,7 @@ $(document).ready(function () {
 
   if (!storageComp()) {
     showInfoDialog('warning', $.i18n('InfoDialog_nostorage_title'), $.i18n('InfoDialog_nostorage_text'));
-    $('#btn_setlang').prop("disabled", true);
+    $('#btn_setlang button').prop("disabled", true);
   }
 
   $('#btn_setaccess').off().on('click', function () {

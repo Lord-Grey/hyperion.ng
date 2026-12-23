@@ -16,9 +16,55 @@ $('#btn_wizard_byteorder').on('click', async () => {
   rgbByteOrderWizard.start();
 });
 
+function ensureWizardModal() {
+  let modalEl = document.getElementById("wizard_modal");
+  if (modalEl) {
+    return modalEl;
+  }
+
+  modalEl = document.createElement("div");
+  modalEl.id = "wizard_modal";
+  modalEl.className = "modal fade";
+  modalEl.tabIndex = -1;
+  modalEl.setAttribute("role", "dialog");
+  modalEl.innerHTML = `
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div id="wiz_header" class="modal-header"></div>
+        <div id="wizp1">
+          <div class="modal-body text-center">
+            <img id="wizard_logo" class="wizard-logo" src="img/hyperion/logo_positiv.png" alt="Redefine ambient light!" style="margin-bottom:15px">
+            <div id="wizp1_body"></div>
+          </div>
+          <div id="wizp1_footer" class="modal-footer justify-content-center"></div>
+        </div>
+        <div id="wizp2" style="display:none">
+          <div class="modal-body text-center">
+            <img class="wizard-logo" src="img/hyperion/logo_positiv.png" alt="Redefine ambient light!" style="margin-bottom:15px">
+            <div id="wizp2_body"></div>
+          </div>
+          <div id="wizp2_footer" class="modal-footer justify-content-center"></div>
+        </div>
+        <div id="wizp3" style="display:none">
+          <div class="modal-body text-center">
+            <img class="wizard-logo" src="img/hyperion/logo_positiv.png" alt="Redefine ambient light!" style="margin-bottom:15px">
+            <div id="wizp3_body"></div>
+          </div>
+          <div id="wizp3_footer" class="modal-footer justify-content-center"></div>
+        </div>
+      </div>
+    </div>`;
+
+  document.body.appendChild(modalEl);
+  return modalEl;
+}
+
+$(document).ready(ensureWizardModal);
+
 // The wizard modal uses the common modal handling from utils_ui.js (Bootstrap 5).
 // Note: the Bootstrap 4 style call $("#wizard_modal").modal({ ..., show: true }) does NOT show the modal in Bootstrap 5.
 function showWizardModal() {
+  ensureWizardModal();
   return showModal('#wizard_modal');
 }
 

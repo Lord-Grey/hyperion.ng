@@ -190,12 +190,10 @@ function updateHyperionInstanceListing() {
 }
 
 function updateUiOnInstance(inst) {
-  const changed = globalThis.currentHyperionInstance !== inst;  globalThis.currentHyperionInstance = inst;
-  if (inst === null) {
-    //No instance defined, hide all instance related menue items
-    $("#MenuItemLedInstances").closest("li").hide();
-    $("#MenuItemRemoteControl, #MenuItemEffectsConfig, #NavMenuWizards, #btn_open_ledsim, #btn_streamer").hide();
-  } else {
+  const changed = globalThis.currentHyperionInstance !== inst;
+  globalThis.currentHyperionInstance = inst;
+
+  if (inst !== null) {
     globalThis.currentHyperionInstanceName = getInstanceName(inst);
 
     $("#active_instance_friendly_name").text(getInstanceName(inst));
@@ -203,27 +201,10 @@ function updateUiOnInstance(inst) {
     $('#active_instance_dropdown').prop('disabled', false);
     $('#active_instance_dropdown').css('cursor', 'pointer');
     $("#active_instance_dropdown").css("pointer-events", "auto");
+  }
 
-    //Allow to configure an existing instance
-    $("#MenuItemLedInstances").show().closest("li").show();
-
-    // Show menue items according to instance's running state
-    if (isInstanceRunning(globalThis.currentHyperionInstance)) {
-      $("#MenuItemRemoteControl, #NavMenuWizards, #btn_open_ledsim").show();
-
-      //Show effectsconfigurator menu entry, only if effectengine is available
-      if (globalThis.hyperion.isServiceEnabled("effectengine")) {
-        $("#MenuItemEffectsConfig").show();
-      }
-
-      const isMediaStreamingSupported = getStorage('mediaStreamingSupported');
-      if (isMediaStreamingSupported) {
-        $('#btn_streamer').show();
-      }
-
-    } else {
-      $("#MenuItemRemoteControl, #MenuItemEffectsConfig, #NavMenuWizards, #btn_open_ledsim, #btn_streamer").hide();
-    }
+  if (globalThis.MenuController) {
+    globalThis.MenuController.updateForInstance(inst);
   }
 
   if (changed) {
@@ -231,14 +212,7 @@ function updateUiOnInstance(inst) {
   }
 }
 
-function initLanguageSelection() {
-  const $select = $('#language-select');
-  $select.empty(); // clear existing options
-
-  for (let i = 0; i < availLang.length; i++) {
-    $select.append('<option value="' + availLang[i] + '">' + availLangText[i] + '</option>');
-  }
-
+function resolveCurrentLanguage() {
   let langLocale = storedLang;
   if (!langLocale) {
     langLocale = navigator.language?.substring(0, 2) || 'en';
@@ -246,24 +220,24 @@ function initLanguageSelection() {
 
   let langIdx = availLang.indexOf(langLocale);
   if (langIdx === -1) {
-    // Try fallback
     langLocale = $.i18n().options.fallbackLocale.substring(0, 2);
     langIdx = availLang.indexOf(langLocale);
   }
 
   if (langIdx === -1) {
-    // Default to English
     langLocale = 'en';
+    langIdx = availLang.indexOf(langLocale);
   }
 
-  // Update the language select dropdown
-  // $select.val(langLocale); 
-  // $select.selectpicker({
-  //   container: 'body',
-  //   width: 'fit',
-  //   style: 'btn-transparent'
-  // });
-  // $select.selectpicker('refresh');
+  return { langLocale, langIdx };
+}
+
+function initLanguageSelection() {
+  const { langIdx } = resolveCurrentLanguage();
+  const currentLabel = document.getElementById('current_language_label');
+  if (currentLabel && langIdx !== -1) {
+    currentLabel.textContent = availLangText[langIdx];
+  }
 }
 
 function loadContent(event, forceRefresh) {
@@ -1477,15 +1451,20 @@ function getReleases(callback) {
 }
 
 function handleDarkMode() {
-  $("<link/>", {
-    rel: "stylesheet",
-    type: "text/css",
-    href: "../css/darkMode.css"
-  }).appendTo("head");
+  document.documentElement.setAttribute("data-bs-theme", "dark");
+
+  if (!document.querySelector('link[href="../css/darkMode.css"]')) {
+    $("<link/>", {
+      rel: "stylesheet",
+      type: "text/css",
+      href: "../css/darkMode.css"
+    }).appendTo("head");
+  }
 
   setStorage("darkMode", "on");
   $('#btn_darkmode_icon').removeClass('fa fa-moon-o').addClass('mdi mdi-white-balance-sunny');
-  $('#navbar_brand_logo').attr("src", 'img/hyperion/logo_negativ.png');
+  $('#btn_darkmode_label').text('Light Mode');
+  $('.navbar-brand-logo').attr("src", 'img/hyperion/logo_negativ.png');
 }
 
 function encodeHTML(s) {

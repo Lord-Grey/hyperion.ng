@@ -1,4 +1,5 @@
 $(document).ready(() => {
+  MenuController.init();
   initializeApp();
 });
 
@@ -6,25 +7,9 @@ $(window.hyperion).on("ready", function (event) {
 
   loadContent(undefined, true);
 
-  // Hide capture menu entries if no grabbers are available
-  if ((window.serverInfo.grabbers.screen.available.length === 0) &&
-    (window.serverInfo.grabbers.video.available.length === 0) &&
-    (window.serverInfo.grabbers.audio.available.length === 0)) {
-    $("#MenuItemGrabber").hide();
-    if (!globalThis.hyperion.isServiceEnabled("boblight")) {
-      $("#MenuItemInstCapture").hide();
-    }
-  }
-
-  // Hide effects config menu entry if effect engine is not available
-  if (!globalThis.hyperion.isServiceEnabled("effectengine")) {
-    $("#MenuItemEffectsConfig").hide();
-  }
-
-  $("#main-nav, #top-navbar").show();
-  if (!window.defaultPasswordIsSet) {
-    $("#btn_lock_ui").show();
-  }
+  MenuController.updateCapabilities();
+  MenuController.show();
+  MenuController.syncActiveFromHash();
 });
 
 $(window.hyperion).on("error", function (event) {
@@ -257,8 +242,6 @@ async function initializeApp() {
 
     await waitForEvent("cmd-serverinfo-getInfo");
     // cmd-serverinfo-getInfo will trigger hyperion - ready
-
-    bindUiHandlers();
   }
   catch (err) {
     console.error("App initialization failed:", err);
@@ -308,7 +291,7 @@ async function handlePasswordRequirement(event) {
     const loginEvent = await waitForEvent("cmd-authorize-login");
     handleLogin(loginEvent, token !== null);
   } else {
-    $("#main-nav, #top-navbar").hide();
+    MenuController.hide();
 
     if (token) {
       requestTokenAuthorization(token);
@@ -338,7 +321,7 @@ function handleLogin(event, isLoggedIn = false) {
       </a>` + msg
     );
   } else {
-    $("#btn_lock_ui").hide();
+    $("#btn_lock_ui, #btn_lock_ui_divider").hide();
   }
 
   if (event.response?.info?.token) {
@@ -459,86 +442,7 @@ $(window.hyperion).on("cmd-config-setconfig", function (event) {
   }
 });
 
-function bindUiHandlers() {
-
-  // Handle language selection
-  $(".bootstrap-select").on("click", function (e) {
-    e.stopPropagation();
-    $(this).toggleClass("open");
-  });
-
-  $('#language-select').on('changed.bs.select', function () {
-    const newLang = $(this).val();
-    if (newLang !== storedLang) {
-      setStorage("langcode", newLang);
-      location.reload();
-    }
-  });
-
-  // Side menu link click activation
-  $('#side-menu li a, #side-menu li ul li a').on("click", function () {
-    $('#side-menu').find('.active').removeClass('active');
-    $(this).addClass('active');
-  });
-
-  // Dark mode toggle button
-  $("#btn_darkmode").off().on("click", function () {
-    const darkOn = getStorage("darkMode") === "on";
-    setStorage("darkModeOverwrite", true);
-    if (darkOn) {
-      setStorage("darkMode", "off");
-      location.reload();
-    } else {
-      handleDarkMode();
-    }
-  });
-
-  // Main navigation click handling
-  document.querySelectorAll(".mnava").forEach(el => {
-    el.addEventListener("click", function (e) {
-      loadContent(e);
-      window.scrollTo(0, 0);
-    });
-  });
-
-  // Scroll-based logo visibility
-  window.addEventListener("scroll", function () {
-    const logo = document.getElementById("navbar_brand_logo");
-    if (!logo) return;
-
-    logo.style.display = window.scrollY > 65 ? "none" : "";
-  }, { passive: true });
-  
-}
-
 function suppressDefaultPwWarning() {
   const checked = document.getElementById('chk_suppressDefaultPw').checked;
   setStorage("suppressDefaultPwWarning", String(checked));
 }
-
-// Menuitem toggle;
-function SwitchToMenuItem(target, item) {
-  document.getElementById(target).click(); // Get <a href menu item;
-  let sidebar = $('#side-menu');  // Get sidebar menu;
-  sidebar.find('.active').toggleClass('inactive'); // find all active classes and set inactive;
-  sidebar.find('.in').removeClass("in"); // Find all collapsed menu items and close it by remove "in" class;
-  $('#' + target).removeClass('inactive'); // Remove inactive state by classname;
-  $('#' + target).addClass('active'); // Add active state by classname;
-  let cl_object = $('#' + target).closest('ul'); // Find closest ul sidemenu header;
-  cl_object.addClass('in'); // Add class "in" to expand header in sidebar menu;
-  if (item) { // Jump to div "item" if available. Time limit 3 seconds
-    function scrollTo(counter) {
-      if (counter < 30) {
-        setTimeout(function () {
-          counter++;
-          if ($('#' + item).length)
-            $('#' + item)[0].scrollIntoView();
-          else
-            scrollTo(counter);
-        }, 100);
-      }
-    }
-
-    scrollTo(0);
-  }
-};

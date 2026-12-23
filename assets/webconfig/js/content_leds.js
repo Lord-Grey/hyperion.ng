@@ -39,6 +39,7 @@ function setSpecificOptionValue(key, value) {
 }
 
 const editors = {};
+let customValidatorRegistered = false;
 
 // Sync between the generators (classic/matrix) and the JSON tab:
 //  - the JSON text is canonical: it is what gets saved
@@ -426,7 +427,27 @@ function clampKeystone(adv, corner, h, v) {
   return { h, v };
 }
 
-$(document).ready(function () {
+export function initLedsPage() {
+  clearTimeout(jsonWriteTimer);
+  clearTimeout(jsonPreviewTimer);
+  jsonWriteTimer = null;
+  jsonPreviewTimer = null;
+  pendingLeds = null;
+  onLedLayoutTab = false;
+  keystonePreviewReplaced = false;
+
+  // Destroy any JSONEditor instances left over from a previous visit
+  ['ledConfig', 'leddevice'].forEach((key) => {
+    if (editors[key]) {
+      try {
+        editors[key].destroy();
+      } catch {
+        // Ignore teardown errors on already-detached DOM
+      }
+      delete editors[key];
+    }
+  });
+
   // translate
   performTranslation();
 
@@ -480,35 +501,38 @@ $(document).ready(function () {
 
   appendPanel('ledConfig', 'conf_leds_layout_definition', 'mdi mdi-dots-grid');
 
-  JSONEditor.defaults.custom_validators.push(function (schema, value, path) {
-    // Must match the string property itself: the parent object 'jsonLayout' has no format
-    if (path !== 'root.ledConfig.jsonLayout.leds' || schema.format !== 'json' || typeof value !== 'string') {
-      return [];
-    }
+  if (!customValidatorRegistered) {
+    JSONEditor.defaults.custom_validators.push(function (schema, value, path) {
+      // Must match the string property itself: the parent object 'jsonLayout' has no format
+      if (path !== 'root.ledConfig.jsonLayout.leds' || schema.format !== 'json' || typeof value !== 'string') {
+        return [];
+      }
 
-    let parsed;
-    try {
-      parsed = JSON.parse(value);
-    } catch (err) {
-      return [{
+      let parsed;
+      try {
+        parsed = JSON.parse(value);
+      } catch (err) {
+        return [{
+          path,
+          property: 'format',
+          message: `Invalid JSON: ${err.message}`
+        }];
+      }
+
+      const ledsSchema = globalThis.schema?.leds;
+      if (!ledsSchema) {
+        return [];
+      }
+
+      const schemaErrors = this._validateSchema(ledsSchema, parsed, 'leds');
+      return schemaErrors.map((err) => ({
         path,
-        property: 'format',
-        message: `Invalid JSON: ${err.message}`
-      }];
-    }
-
-    const ledsSchema = globalThis.schema?.leds;
-    if (!ledsSchema) {
-      return [];
-    }
-
-    const schemaErrors = this._validateSchema(ledsSchema, parsed, 'leds');
-    return schemaErrors.map((err) => ({
-      path,
-      property: err.property || 'schema',
-      message: `${err.path}: ${err.message}`
-    }));
-  });
+        property: err.property || 'schema',
+        message: `${err.path}: ${err.message}`
+      }));
+    });
+    customValidatorRegistered = true;
+  }
 
   const combinedLedConfigSchema = structuredClone(globalThis.schema.ledConfig);
   combinedLedConfigSchema.properties.jsonLayout = {
@@ -1897,7 +1921,7 @@ $(document).ready(function () {
   });
 
   removeOverlay();
-});
+}
 
 function saveLedConfig(genDefLayout = false) {
   const ledType = $("#leddevices").val();

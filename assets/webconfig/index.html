@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html data-bs-theme="light">
 
 <head>
   <script>
@@ -61,171 +61,120 @@
   <div id="wrapper">
 
     <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-light bg-light sticky-top" role="navigation"
-      style="margin-bottom: 0; min-height: 85px">
-      <div class="container-fluid">
-        <a class="navbar-brand" href="https://www.hyperion-project.org" target="_blank">
-          <img id="navbar_brand_logo" src="img/hyperion/logo_positiv.png" alt="Redefine ambient light!" height="80">
-        </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
-          aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+    <nav class="navbar navbar-expand bg-body-tertiary sticky-top border-bottom" aria-label="Main navigation">
+      <div class="container-fluid flex-nowrap">
+        <button id="btn_sidebar_toggle" class="btn btn-outline-secondary border-0 p-2 d-md-none me-2" type="button"
+          data-bs-toggle="offcanvas" data-bs-target="#main-nav" aria-controls="main-nav" aria-label="Toggle sidebar">
           <span class="navbar-toggler-icon"></span>
         </button>
+        <a class="navbar-brand py-1 d-none d-md-inline-block" href="https://www.hyperion-project.org" target="_blank" rel="noopener noreferrer">
+          <img id="navbar_brand_logo" class="navbar-brand-logo" src="img/hyperion/logo_positiv.png" alt="Redefine ambient light!" height="80">
+        </a>
 
-        <div class="collapse navbar-collapse" id="navbarNav">
-          <ul class="navbar-nav ms-auto" id="top-navbar">
-            <li class="nav-item dropdown" id="btn_streamer" style="display:none">
-              <canvas style="display:none" id="streamcanvas"></canvas>
-              <video style="display:none" id="streamvideo" autoplay></video>
-              <a class="nav-link">
-                <i id="btn_streamer_icon" class="fa fa-video-camera fa-fw"></i>
-              </a>
-            </li>
-            <li class="nav-item dropdown" id="btn_open_ledsim">
-              <a class="nav-link">
-                <i class="fa fa-television fa-fw"></i>
-              </a>
-            </li>
-            <li class="nav-item dropdown" id="NavMenuWizards">
-              <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button"
-                aria-expanded="false">
-                <i class="fa fa-magic fa-fw"></i>
-              </a>
-              <ul class="dropdown-menu">
-                <li id="btn_wizard_byteorder">
-                  <a class="dropdown-item">
-                    <div>
-                      <i class="fa fa-magic fa-fw"></i>
-                      <span data-i18n="wiz_rgb_title"></span>
-                    </div>
-                  </a>
-                </li>
-                <li><hr class="dropdown-divider"></li>
-                <li id="btn_wizard_colorcalibration">
-                  <a class="dropdown-item">
-                    <div>
-                      <i class="fa fa-magic fa-fw"></i>
-                      <span data-i18n="wiz_cc_title"></span>
-                    </div>
-                  </a>
-                </li>
-              </ul>
-            </li>
-            <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button"
-                aria-expanded="false">
-                <i class="fa fa-wrench fa-fw"></i>
-              </a>
-              <ul class="dropdown-menu">
-                <li id="btn_setlang">
-                  <a class="dropdown-item">
-                    <div>
-                      <i class="fa fa-globe fa-fw"></i>
-                      <select id="language-select" class="selectpicker" data-width="fit" data-style="btn-transparent">
-                      </select>
-                    </div>
-                  </a>
-                </li>
-                <li><hr class="dropdown-divider"></li>
-                <li id="btn_setaccess">
-                  <a class="dropdown-item">
-                    <div>
-                      <i class="fa fa-wrench fa-fw"></i>
-                      <span data-i18n="InfoDialog_access_title"></span>
-                    </div>
-                  </a>
-                </li>
-                <li><hr class="dropdown-divider"></li>
-                <li id="btn_changePassword">
-                  <a class="dropdown-item">
-                    <div>
-                      <i class="fa fa-key fa-fw"></i>
-                      <span data-i18n="InfoDialog_changePassword_title"></span>
-                    </div>
-                  </a>
-                </li>
-              </ul>
-            </li>
-            <li class="nav-item dropdown" id="btn_darkmode">
-              <a class="nav-link">
-                <i id="btn_darkmode_icon" class="fa fa-moon-o"></i>
-              </a>
-            </li>
-            <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button"
-                aria-expanded="false">
-                <i class="fa fa-power-off fa-fw"></i>
-              </a>
-              <ul class="dropdown-menu">
-                <li id="btn_systemSuspend">
-                  <a class="dropdown-item">
-                    <div>
-                      <i class="fa fa-stop fa-fw"></i>
-                      <span data-i18n="InfoDialog_systemSuspend_title"></span>
-                    </div>
-                  </a>
-                </li>
-                <li id="btn_systemResume">
-                  <a class="dropdown-item">
-                    <div>
-                      <i class="fa fa-play fa-fw"></i>
-                      <span data-i18n="InfoDialog_systemResume_title"></span>
-                    </div>
-                  </a>
-                </li>
-                <li><hr class="dropdown-divider"></li>
-                <li id="btn_systemRestart">
-                  <a class="dropdown-item">
-                    <div>
-                      <i class="fa fa-refresh fa-fw"></i>
-                      <span data-i18n="InfoDialog_systemRestart_title"></span>
-                    </div>
-                  </a>
-                </li>
-              </ul>
-            </li>
-            <li class="nav-item dropdown" id="btn_lock_ui" style="display:none">
-              <a class="nav-link">
-                <i class="fa fa-lock fa-fw"></i>
-              </a>
-            </li>
-          </ul>
-        </div>
+        <ul class="navbar-nav flex-row ms-auto align-items-center" id="top-navbar">
+          <li class="nav-item" id="btn_streamer" style="display:none">
+            <canvas style="display:none" id="streamcanvas"></canvas>
+            <video style="display:none" id="streamvideo" autoplay></video>
+            <button type="button" class="nav-link" aria-label="Screen stream">
+              <i id="btn_streamer_icon" class="fa fa-video-camera fa-fw"></i>
+            </button>
+          </li>
+          <li class="nav-item" id="btn_open_ledsim">
+            <button type="button" class="nav-link" aria-label="LED visualization">
+              <i class="fa fa-television fa-fw"></i>
+            </button>
+          </li>
+          <li class="nav-item dropdown" id="NavMenuPreferences">
+            <a class="nav-link" data-bs-toggle="dropdown" href="#"
+              role="button" aria-expanded="false" aria-label="Preferences and account">
+              <i class="fa fa-ellipsis-v fa-fw"></i>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li id="btn_setlang">
+                <button type="button" class="dropdown-item d-flex align-items-center justify-content-between gap-3">
+                  <span><i class="fa fa-globe fa-fw"></i><span>Language</span></span>
+                  <span id="current_language_label" class="badge text-bg-secondary fw-normal"></span>
+                </button>
+              </li>
+              <li id="btn_darkmode">
+                <button type="button" class="dropdown-item">
+                  <i id="btn_darkmode_icon" class="fa fa-moon-o fa-fw"></i>
+                  <span id="btn_darkmode_label">Dark Mode</span>
+                </button>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li id="btn_setaccess">
+                <button type="button" class="dropdown-item">
+                  <i class="fa fa-sliders fa-fw"></i>
+                  <span data-i18n="InfoDialog_access_title"></span>
+                </button>
+              </li>
+              <li id="btn_changePassword">
+                <button type="button" class="dropdown-item">
+                  <i class="fa fa-key fa-fw"></i>
+                  <span data-i18n="InfoDialog_changePassword_title"></span>
+                </button>
+              </li>
+              <li id="btn_lock_ui_divider" style="display:none"><hr class="dropdown-divider"></li>
+              <li id="btn_lock_ui" style="display:none">
+                <button type="button" class="dropdown-item">
+                  <i class="fa fa-lock fa-fw"></i>
+                  <span>Lock UI</span>
+                </button>
+              </li>
+            </ul>
+          </li>
+        </ul>
       </div>
     </nav>
 
     <div class="container-fluid">
       <div class="row">
-        <nav id="main-nav" class="col-md-3 col-lg-2 d-md-block bg-light sidebar collapse">
-          <div class="position-sticky pt-3">
-            <ul class="nav flex-column" id="side-menu">
-              <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemDashboard" href="#dashboard"><i class="fa fa-dashboard fa-fw"></i><span data-i18n="main_menu_dashboard_token">Dashboard</span></a></li>
-              <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemGeneral" href="#conf_general"><i class="fa fa-wrench fa-fw"></i><span data-i18n="main_menu_general_conf_token">General</span></a></li>
+        <nav id="main-nav" class="col-md-3 col-lg-2 bg-body-tertiary sidebar offcanvas-md offcanvas-start"
+          tabindex="-1" aria-labelledby="main-nav-label">
+          <div class="offcanvas-header d-md-none border-bottom">
+            <a class="navbar-brand py-0 m-0" href="https://www.hyperion-project.org" target="_blank" rel="noopener noreferrer" id="main-nav-label">
+              <img class="navbar-brand-logo" src="img/hyperion/logo_positiv.png" alt="Redefine ambient light!" height="40">
+            </a>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#main-nav"
+              aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body d-md-block p-0 pt-md-3">
+            <ul class="nav flex-column w-100" id="side-menu">
+              <li class="nav-item"><a class="nav-link mnava" id="MenuItemDashboard" href="#dashboard"><i class="fa fa-dashboard fa-fw"></i><span data-i18n="main_menu_dashboard_token">Dashboard</span></a></li>
+              <li class="nav-item"><a class="nav-link mnava" id="MenuItemGeneral" href="#conf_general"><i class="fa fa-sliders fa-fw"></i><span data-i18n="main_menu_general_conf_token">General</span></a></li>
               <li class="nav-item">
-                <a class="nav-link inactive" id="MenuItemLedInstances" data-bs-toggle="collapse" href="#ledInstancesSubmenu" role="button" aria-expanded="false"><i class="fa fa-cog fa-fw"></i><span data-i18n="main_menu_configuration_token">LED-Instances</span><span class="fa fa-caret-down"></span></a>
+                <a class="nav-link d-flex align-items-center" id="MenuItemLedInstances" data-bs-toggle="collapse" href="#ledInstancesSubmenu" role="button" aria-expanded="false" aria-controls="ledInstancesSubmenu"><i class="fa fa-cog fa-fw"></i><span data-i18n="main_menu_configuration_token">LED-Instances</span><span class="fa fa-caret-down ms-auto"></span></a>
                 <div class="collapse" id="ledInstancesSubmenu">
                   <ul class="nav flex-column ms-3">
-                    <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemInstLeds" href="#conf_leds"><i class="mdi mdi-lightbulb-on fa-fw"></i><span data-i18n="main_menu_leds_conf_token">LED Hardware</span></a></li>
-                    <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemInstCapture" href="#conf_instcapture"><i class="fa fa-camera fa-fw"></i><span data-i18n="main_menu_instcapture_conf_token">Sources</span></a></li>
-                    <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemInstConfEffect" href="#conf_effect"><i class="fa fa-spinner fa-fw"></i><span data-i18n="main_menu_effect_conf_token">Effects</span></a></li>
-                    <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemInstConfColors" href="#conf_colors"><i class="fa fa-photo fa-fw"></i><span data-i18n="main_menu_colors_conf_token">Image Processing</span></a></li>
+                    <li class="nav-item"><a class="nav-link mnava" id="MenuItemInstLeds" href="#conf_leds"><i class="mdi mdi-lightbulb-on fa-fw"></i><span data-i18n="main_menu_leds_conf_token">LED Hardware</span></a></li>
+                    <li class="nav-item"><a class="nav-link mnava" id="MenuItemInstCapture" href="#conf_instcapture"><i class="fa fa-camera fa-fw"></i><span data-i18n="main_menu_instcapture_conf_token">Sources</span></a></li>
+                    <li class="nav-item"><a class="nav-link mnava" id="MenuItemInstConfEffect" href="#conf_effect"><i class="fa fa-spinner fa-fw"></i><span data-i18n="main_menu_effect_conf_token">Effects</span></a></li>
+                    <li class="nav-item"><a class="nav-link mnava" id="MenuItemInstConfColors" href="#conf_colors"><i class="fa fa-photo fa-fw"></i><span data-i18n="main_menu_colors_conf_token">Image Processing</span></a></li>
+                    <li class="menu-wizard-item my-1"><hr class="my-1 text-secondary opacity-25"></li>
+                    <li class="nav-item menu-wizard-item" id="btn_wizard_byteorder"><button type="button" class="nav-link sidebar-action w-100 text-start"><i class="fa fa-magic fa-fw"></i><span data-i18n="wiz_rgb_title"></span></button></li>
+                    <li class="nav-item menu-wizard-item" id="btn_wizard_colorcalibration"><button type="button" class="nav-link sidebar-action w-100 text-start"><i class="fa fa-magic fa-fw"></i><span data-i18n="wiz_cc_title"></span></button></li>
                   </ul>
                 </div>
               </li>
-              <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemGrabber" href="#conf_grabber"><i class="fa fa-camera fa-fw"></i><span data-i18n="main_menu_grabber_conf_token">Capturing Hardware</span></a></li>
-              <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemNetwork" href="#conf_network"><i class="fa fa-sitemap fa-fw"></i><span data-i18n="main_menu_network_conf_token">Network</span></a></li>
-              <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemRemoteControl" href="#remote"><i class="fa fa-wifi fa-fw"></i><span data-i18n="main_menu_remotecontrol_token">Remote Control</span></a></li>
-              <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemEffectsConfig" href="#effects_configurator"><i class="fa fa-cogs fa-fw"></i><span data-i18n="main_menu_effectsconfigurator_token">Effects Configurator</span></a></li>
-              <li class="nav-item"><a class="nav-link inactive mnava" href="#support"><i class="fa fa-info fa-fw"></i><span data-i18n="main_menu_support_token">Support</span></a></li>
+              <li class="nav-item"><a class="nav-link mnava" id="MenuItemGrabber" href="#conf_grabber"><i class="fa fa-camera fa-fw"></i><span data-i18n="main_menu_grabber_conf_token">Capturing Hardware</span></a></li>
+              <li class="nav-item"><a class="nav-link mnava" id="MenuItemNetwork" href="#conf_network"><i class="fa fa-sitemap fa-fw"></i><span data-i18n="main_menu_network_conf_token">Network</span></a></li>
+              <li class="nav-item"><a class="nav-link mnava" id="MenuItemRemoteControl" href="#remote"><i class="fa fa-wifi fa-fw"></i><span data-i18n="main_menu_remotecontrol_token">Remote Control</span></a></li>
+              <li class="nav-item"><a class="nav-link mnava" id="MenuItemEffectsConfig" href="#effects_configurator"><i class="fa fa-cogs fa-fw"></i><span data-i18n="main_menu_effectsconfigurator_token">Effects Configurator</span></a></li>
+              <li class="nav-item"><a class="nav-link mnava" href="#support"><i class="fa fa-info fa-fw"></i><span data-i18n="main_menu_support_token">Support</span></a></li>
               <li class="nav-item">
-                <a class="nav-link inactive" id="MenuItemSystem" data-bs-toggle="collapse" href="#systemSubmenu" role="button" aria-expanded="false"><i class="fa fa-industry fa-fw"></i><span data-i18n="main_menu_system_token">System</span><span class="fa fa-caret-down"></span></a>
+                <a class="nav-link d-flex align-items-center" id="MenuItemSystem" data-bs-toggle="collapse" href="#systemSubmenu" role="button" aria-expanded="false" aria-controls="systemSubmenu"><i class="fa fa-industry fa-fw"></i><span data-i18n="main_menu_system_token">System</span><span class="fa fa-caret-down ms-auto"></span></a>
                 <div class="collapse" id="systemSubmenu">
                   <ul class="nav flex-column ms-3">
-                    <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemEventServices" href="#conf_events"><i class="fa fa-server fa-fw"></i><span data-i18n="main_menu_event_services_token">Event Services</span></a></li>
-                    <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemWeb" href="#conf_webconfig"><i class="fa fa-wrench fa-fw"></i><span data-i18n="main_menu_webconfig_token">Webconfiguration</span></a></li>
-                    <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemLogging" href="#conf_logging"><i class="fa fa-reorder fa-fw"></i><span data-i18n="main_menu_logging_token">Log</span></a></li>
-                    <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemUpdate" href="#update"><i class="fa fa-download fa-fw"></i><span data-i18n="main_menu_update_token">Update</span></a></li>
-                    <li class="nav-item"><a class="nav-link inactive mnava" id="MenuItemAbout" href="#about"><i class="fa fa-info-circle fa-fw"></i><span data-i18n="main_menu_about_token">About</span></a></li>
+                    <li class="nav-item"><a class="nav-link mnava" id="MenuItemEventServices" href="#conf_events"><i class="fa fa-server fa-fw"></i><span data-i18n="main_menu_event_services_token">Event Services</span></a></li>
+                    <li class="nav-item"><a class="nav-link mnava" id="MenuItemWeb" href="#conf_webconfig"><i class="fa fa-globe fa-fw"></i><span data-i18n="main_menu_webconfig_token">Webconfiguration</span></a></li>
+                    <li class="nav-item"><a class="nav-link mnava" id="MenuItemLogging" href="#conf_logging"><i class="fa fa-reorder fa-fw"></i><span data-i18n="main_menu_logging_token">Log</span></a></li>
+                    <li class="nav-item"><a class="nav-link mnava" id="MenuItemUpdate" href="#update"><i class="fa fa-download fa-fw"></i><span data-i18n="main_menu_update_token">Update</span></a></li>
+                    <li class="nav-item"><a class="nav-link mnava" id="MenuItemAbout" href="#about"><i class="fa fa-info-circle fa-fw"></i><span data-i18n="main_menu_about_token">About</span></a></li>
+                    <li class="my-1"><hr class="my-1 text-secondary opacity-25"></li>
+                    <li class="nav-item" id="btn_systemSuspend"><button type="button" class="nav-link sidebar-action w-100 text-start"><i class="fa fa-stop fa-fw"></i><span data-i18n="InfoDialog_systemSuspend_title"></span></button></li>
+                    <li class="nav-item" id="btn_systemResume"><button type="button" class="nav-link sidebar-action w-100 text-start"><i class="fa fa-play fa-fw"></i><span data-i18n="InfoDialog_systemResume_title"></span></button></li>
+                    <li class="nav-item" id="btn_systemRestart"><button type="button" class="nav-link sidebar-action w-100 text-start"><i class="fa fa-refresh fa-fw"></i><span data-i18n="InfoDialog_systemRestart_title"></span></button></li>
                   </ul>
                 </div>
               </li>
@@ -233,7 +182,7 @@
           </div>
         </nav>
 
-        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 pt-3 pt-md-4">
           <div id="page-content"></div>
         </main>
       </div>
@@ -259,52 +208,6 @@
         <div id="id_body_rename" class="modal-body text-center"></div>
         <div id="id_footer_rename" class="modal-footer justify-content-center"></div>
       </div>
-    </div>
-  </div>
-
-  <div id="wizard_modal" class="modal fade" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div id="wiz_header" class="modal-header"></div>
-        <div id="wizp1">
-          <div class="modal-body text-center">
-            <img id="wizard_logo" src="img/hyperion/logo_positiv.png" alt="Redefine ambient light!" style="margin-bottom:15px">
-            <div id="wizp1_body"></div>
-          </div>
-          <div id="wizp1_footer" class="modal-footer justify-content-center"></div>
-        </div>
-        <div id="wizp2" style="display:none">
-          <div class="modal-body text-center">
-            <img id="wizard_logo" src="img/hyperion/logo_positiv.png" alt="Redefine ambient light!" style="margin-bottom:15px">
-            <div id="wizp2_body"></div>
-          </div>
-          <div id="wizp2_footer" class="modal-footer justify-content-center"></div>
-        </div>
-        <div id="wizp3" style="display:none">
-          <div class="modal-body text-center">
-            <img id="wizard_logo" src="img/hyperion/logo_positiv.png" alt="Redefine ambient light!" style="margin-bottom:15px">
-            <div id="wizp3_body"></div>
-          </div>
-          <div id="wizp3_footer" class="modal-footer justify-content-center"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div id="ledsim_dialog" style="display:none; z-index:9998">
-    <div data-role="body" style="padding:0px;">
-      <div id="ledsim_text"></div>
-      <div id="leds_canvas">
-        <canvas id="image_preview_canv" style="position: absolute; left: 0; top: 0; z-index: 99998; border-radius: 5px;"></canvas>
-        <canvas id="leds_preview_canv" style="position: absolute; left: 0; top: 0; opacity: 0.75; z-index: 99999;"></canvas>
-        <canvas id="grab_preview_canv" style="position: absolute; left: 0; top: 0; z-index: 99999;"></canvas>
-      </div>
-    </div>
-    <div data-role="footer" style="text-align:center">
-      <button type="button" class="btn btn-success" id="leds_toggle"><i class="fa fa-fw fa-lightbulb-o"></i><span data-i18n="main_ledsim_btn_toggleleds">leds</span></button>
-      <button type="button" class="btn btn-danger" id="leds_toggle_num"><i class="fa fa-fw fa-info"></i><span data-i18n="main_ledsim_btn_togglelednumber">led numbers</span></button>
-      <button type="button" class="btn btn-danger" id="sigDetectArea_toggle"><i class="fa fa-fw fa-info"></i><span data-i18n="main_ledsim_btn_togglesigdetect">signal detection area</span></button>
-      <button type="button" class="btn btn-danger" id="leds_toggle_live_video"><i class="fa fa-fw fa-television"></i><span data-i18n="main_ledsim_btn_togglelivevideo">live video</span></button>
     </div>
   </div>
 
@@ -341,6 +244,7 @@
 
   <!-- 5. Page / Feature Controllers -->
   <script src="js/languages.js"></script>
+  <script src="js/menu.js"></script>
   <script src="js/content_index.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/streamer.js"></script>
