@@ -937,41 +937,41 @@ const philipshueWizard = (() => {
         '<div class="col-md-2">' +
         '  <p class="text-start" style="margin:0;">' + $.i18n('wiz_hue_bridge') + '</p></div>' +
         '  <div class="col-md-7"><div class="input-group">' +
-        '    <span class="input-group-addon" id="retry_bridge" style="cursor:pointer"><i class="fa fa-refresh"></i></span>' +
-        '    <select id="hue_bridge_select" class="hue_bridge_sel_watch form-control">' + '</select>' + '</div></div>' +
+        '    <span class="input-group-text" id="retry_bridge" style="cursor:pointer"><i class="fa fa-refresh"></i></span>' +
+        '    <select id="hue_bridge_select" class="hue_bridge_sel_watch form-select">' + '</select>' + '</div></div>' +
         '</div>';
 
       if (storedAccess === 'expert') {
         topContainer_html += '<div class="row" style="display: flex; align-items: center; margin-bottom: 10px; margin-top: 30px;">' +
           '<div class="col-md-2"><p class="text-start" style="margin:0;">' + $.i18n('edt_dev_spec_bridgeid_title') + '</p></div>' +
           '<div class="col-md-7"><div class="input-group">' +
-          '<span class="input-group-addon"><i class="fa fa-qrcode"></i></span>' +
-          '<input type="text" class="input-group form-control" id="bridgeid" placeholder="' + $.i18n('edt_dev_spec_bridgeid_title') + '"></div></div></div>';
+          '<span class="input-group-text"><i class="fa fa-qrcode"></i></span>' +
+          '<input type="text" class="form-control" id="bridgeid" placeholder="' + $.i18n('edt_dev_spec_bridgeid_title') + '"></div></div></div>';
       }
 
       topContainer_html += '<div class="row" style="display: flex; align-items: center; margin-bottom: 10px;">' +
         '<div class="col-md-2"><p class="text-start" style="margin:0;">' + $.i18n('edt_dev_spec_targetIpHost_title') + '</p></div>' +
         '<div class="col-md-7"><div class="input-group">' +
-        '<span class="input-group-addon"><i class="fa fa-arrow-right"></i></span>' +
-        '<input type="text" class="input-group form-control" id="host" placeholder="' + $.i18n('edt_dev_spec_targetIpHost_title') + '"></div></div>';
+        '<span class="input-group-text"><i class="fa fa-arrow-right"></i></span>' +
+        '<input type="text" class="form-control" id="host" placeholder="' + $.i18n('edt_dev_spec_targetIpHost_title') + '"></div></div>';
 
       if (storedAccess === 'expert') {
         topContainer_html += '<div class="col-md-3"><div class="input-group">' +
-          '<span class="input-group-addon">:</span>' +
-          '<input type="text" class="input-group form-control" id="port" placeholder="' + $.i18n('edt_conf_general_port_title') + '"></div></div>';
+          '<span class="input-group-text">:</span>' +
+          '<input type="text" class="form-control" id="port" placeholder="' + $.i18n('edt_conf_general_port_title') + '"></div></div>';
       }
-      topContainer_html += '</div><div class="row" style="margin-top: 15px;"><div text-center"><p><span style="font-weight:bold;color:red" id="wiz_hue_ipstate"></span><span style="font-weight:bold;" id="wiz_hue_discovered"></span></p></div></div>';
+      topContainer_html += '</div><div class="row" style="margin-top: 15px;"><div class="text-center"><p><span style="font-weight:bold;color:red" id="wiz_hue_ipstate"></span><span style="font-weight:bold;" id="wiz_hue_discovered"></span></p></div></div>';
 
       // Hidden fields
-      topContainer_html += '<div class="form-group" id="usrcont" style="display:none"></div>';
+      topContainer_html += '<div class="mb-3" id="usrcont" style="display:none"></div>';
 
       $('#wh_topcontainer').append(topContainer_html);
 
       $('#usrcont').append('<div class="row"><div class="col-md-2"><p class="text-start">' + $.i18n('wiz_hue_username') + '</p ></div>' +
         '<div class="col-md-7">' +
         '<div class="input-group">' +
-        '  <span class="input-group-addon" id="retry_usr" style="cursor:pointer"><i class="fa fa-refresh"></i></span>' +
-        '  <input type="text" class="input-group form-control" id="user">' +
+        '  <span class="input-group-text" id="retry_usr" style="cursor:pointer"><i class="fa fa-refresh"></i></span>' +
+        '  <input type="text" class="form-control" id="user">' +
         '</div></div></div><br>' +
         '</div><input type="hidden" id="groupId">'
       );
