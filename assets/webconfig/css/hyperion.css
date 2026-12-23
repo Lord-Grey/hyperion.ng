@@ -177,6 +177,41 @@ table.first_cell_borderless td:first-child {
   --choices-primary-color: var(--bs-primary);
 }
 
+/* JSON-Editor Bootstrap 5 dark mode alignment */
+[data-bs-theme="dark"] .je-object__container .card.bg-light,
+[data-bs-theme="dark"] .je-object__container .bg-light {
+  background-color: var(--bs-tertiary-bg) !important;
+  color: var(--bs-body-color);
+}
+
+[data-bs-theme="dark"] .je-modal {
+  background-color: var(--bs-body-bg);
+  border-color: var(--bs-border-color);
+  color: var(--bs-body-color);
+  box-shadow: var(--bs-box-shadow);
+}
+
+[data-bs-theme="dark"] .je-switcher {
+  color: var(--bs-body-color);
+}
+
+[data-bs-theme="dark"] .je-object__container .card {
+  border-color: var(--bs-border-color);
+}
+
+[data-bs-theme="dark"] .je-object__container .form-control,
+[data-bs-theme="dark"] .je-object__container .form-select {
+  background-color: var(--bs-body-bg);
+  border-color: var(--bs-border-color);
+  color: var(--bs-body-color);
+}
+
+[data-bs-theme="dark"] .je-object__container .input-group-text {
+  background-color: var(--bs-secondary-bg);
+  border-color: var(--bs-border-color);
+  color: var(--bs-body-color);
+}
+
 /* JSON-Editor object heading size override */
 .je-object__container .h3.card-title.level-2,
 .je-object__container .h3.card-title.level-3 {

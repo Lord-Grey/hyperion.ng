@@ -230,8 +230,11 @@ tr:hover td {
 }
 
 /*JSON Editor Inputs*/
-[id^=editor_container] .well {
-    background-color: #424242 !important;
+[id^=editor_container] .well,
+[id^=editor_container] .card.bg-light {
+    background-color: var(--bs-tertiary-bg, #424242) !important;
+    border-color: var(--bs-border-color, #616161);
+    color: var(--bs-body-color, #DDDDDD);
 }
 
 /* Froms */

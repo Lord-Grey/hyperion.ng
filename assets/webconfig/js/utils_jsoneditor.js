@@ -778,6 +778,8 @@ function createJsonEditor(container, schema, setconfig, useCard, options = undef
   let editor = new JE(document.getElementById(container),
     {
       theme: 'bootstrap5',
+      object_background: 'bg-body-tertiary',
+      object_text: 'text-body',
       iconlib: "fontawesome4",
       disable_collapse: true,
       form_name_root: 'root',
