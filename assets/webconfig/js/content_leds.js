@@ -436,7 +436,9 @@ export function initLedsPage() {
   onLedLayoutTab = false;
   keystonePreviewReplaced = false;
 
-  // Destroy any JSONEditor instances left over from a previous visit
+  // Destroy any JSONEditor / Choices instances left over from a previous visit
+  destroyChoicesSelect('#leddevices');
+
   ['ledConfig', 'leddevice'].forEach((key) => {
     if (editors[key]) {
       try {
@@ -1825,6 +1827,10 @@ export function initLedsPage() {
 
   $("#leddevices").val(globalThis.serverConfig.device.type);
   $("#leddevices").trigger("change");
+
+  initChoicesSelect("#leddevices", {
+    searchPlaceholderValue: $.i18n('edt_conf_search_controller')
+  });
 
   // Generate layout for LED-Device
   $("#btn_layout_controller").off().on("click", function () {

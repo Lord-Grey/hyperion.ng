@@ -158,6 +158,8 @@ $(document).ready(function () {
           "choices": {
             "placeholder": true,
             "placeholderValue": $.i18n('edt_conf_enum_please_select'),
+            "noResultsText": $.i18n('edt_conf_enum_no_results'),
+            "itemSelectText": $.i18n('edt_conf_enum_item_select')
           }
         },
         "propertyOrder": 2

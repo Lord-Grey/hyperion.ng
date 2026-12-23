@@ -25,6 +25,7 @@ $(document).ready(function () {
   function updateDelEffectlist() {
     var newDelList = window.serverInfo.effects;
     if (newDelList.length != oldDelList.length) {
+      destroyChoicesSelect('#effectsdellist');
       $('#effectsdellist').html("");
       var usrEffArr = [];
       var sysEffArr = [];
@@ -54,6 +55,10 @@ $(document).ready(function () {
       $('#effectsdellist').append(sysEffGrp);
 
       $("#effectsdellist").trigger("change");
+
+      initChoicesSelect('#effectsdellist', {
+        searchPlaceholderValue: $.i18n('edt_conf_search_effect')
+      });
 
       oldDelList = newDelList;
     }
@@ -194,7 +199,7 @@ $(document).ready(function () {
   $('#effectsdellist').off().on('change', function () {
     var value = $(this).val();
     value == null ? $('#btn_load').prop('disabled', true) : $('#btn_load').prop('disabled', false);
-    value.startsWith("int_") ? $('#btn_delete').prop('disabled', true) : $('#btn_delete').prop('disabled', false);
+    !value || value.startsWith("int_") ? $('#btn_delete').prop('disabled', true) : $('#btn_delete').prop('disabled', false);
   });
 
   // Load Effect
@@ -214,7 +219,7 @@ $(document).ready(function () {
     for (var i = 0; i < efx.length; i++) {
       if (efx[i].name == name) {
         var py = efx[i].script;
-        $("#effectslist").val(py).trigger("change");
+        setChoicesSelectValue("#effectslist", py, true);
 
         for (var key in efx[i].args) {
           var ed = effects_editor.getEditor('root.args.' + [key]);
@@ -258,6 +263,10 @@ $(document).ready(function () {
   $('#effectslist').append(sysTmplGrp);
 
   $("#effectslist").trigger("change");
+
+  initChoicesSelect('#effectslist', {
+    searchPlaceholderValue: 'Search effect...'
+  });
 
   updateDelEffectlist();
 

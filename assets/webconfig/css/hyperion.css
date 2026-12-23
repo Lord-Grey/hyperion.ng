@@ -149,8 +149,33 @@ table.first_cell_borderless td:first-child {
 /*Cards (Bootstrap 5)*/
 
 .card-header{font-size:1.25rem;}
+.card-header .choices{font-size:1rem;margin-bottom:0;}
+.card-header .choices__inner{min-height:auto;}
 .headcollapse{cursor:pointer;}
 .headcollapse a:hover{text-decoration:none;}
+
+/* Choices.js option group headings & Bootstrap 5 dark mode alignment */
+.choices__heading {
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.5rem 0.75rem;
+  color: var(--bs-emphasis-color);
+  background-color: var(--bs-secondary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+[data-bs-theme="dark"] .choices {
+  --choices-bg-color: var(--bs-body-bg);
+  --choices-bg-color-dropdown: var(--bs-tertiary-bg);
+  --choices-bg-color-disabled: var(--bs-secondary-bg);
+  --choices-highlighted-color: var(--bs-secondary-bg);
+  --choices-keyline-color: var(--bs-border-color);
+  --choices-text-color: var(--bs-body-color);
+  --choices-item-color: var(--bs-body-color);
+  --choices-primary-color: var(--bs-primary);
+}
 
 /* JSON-Editor object heading size override */
 .je-object__container .h3.card-title.level-2,

@@ -1563,3 +1563,68 @@ const applyResponsiveActionButtonsLayout = (submitButton, defaultsButton) => {
     defaultsButton.classList.remove('w-100', 'w-sm-auto');
   }
 };
+
+const choicesInstances = new WeakMap();
+
+/**
+ * Initialize (or re-initialize) a Choices.js searchable select with common Hyperion defaults.
+ * Preserves existing <optgroup> structure and option order.
+ */
+function initChoicesSelect(target, options = {}) {
+  const el = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!el || typeof Choices !== 'function') {
+    return null;
+  }
+
+  destroyChoicesSelect(el);
+
+  const instance = new Choices(el, {
+    searchEnabled: true,
+    itemSelectText: '',
+    shouldSort: false,
+    shouldSortItems: false,
+    placeholder: true,
+    placeholderValue: $.i18n('edt_conf_enum_please_select'),
+    noResultsText: $.i18n('edt_conf_enum_no_results'),
+    itemSelectText: $.i18n('edt_conf_enum_item_select'),
+    ...options
+  });
+
+  choicesInstances.set(el, instance);
+  return instance;
+}
+
+function destroyChoicesSelect(target) {
+  const el = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!el) {
+    return;
+  }
+
+  const instance = choicesInstances.get(el);
+  if (instance) {
+    try {
+      instance.destroy();
+    } catch {
+      // Ignore teardown errors on already-detached DOM
+    }
+    choicesInstances.delete(el);
+  }
+}
+
+function setChoicesSelectValue(target, value, triggerChange = false) {
+  const el = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!el) {
+    return;
+  }
+
+  const instance = choicesInstances.get(el);
+  if (instance) {
+    instance.setChoiceByValue(value);
+  } else {
+    el.value = value;
+  }
+
+  if (triggerChange) {
+    $(el).trigger('change');
+  }
+}
