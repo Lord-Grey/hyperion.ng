@@ -14,13 +14,22 @@ Todo:
 
   LED Instances:
     LED Output:
-      ☐ Update html
-      ☐ Update structure
-      ☐ Update elements
-      ☐ Update LED-Device code
-      ☐ Update schema as required per device before creating editor, sunset dynamic selection lists
-      ☐ Convert layout elements to JSON editor
-      ☐ Update Layout code
+      ✔ Update html @done(26-12-24 11:31)
+      ✔ Update structure @done(26-12-24 11:31)
+      ✔ Update elements @done(26-12-24 11:31)
+      ✔ Update LED-Device code @done(26-12-24 11:31)
+      ✔ Update schema as required per device before creating editor, sunset dynamic selection lists @done(26-12-24 11:31)
+      ✔ Convert layout elements to JSON editor @done(26-12-24 11:31)
+      ✔ Update Layout code @done(26-12-24 11:31)
+      ✔ Use choices element to select controller @done(26-12-24 11:34)
+      ☐ Check, if code can be further encapsulated
+      ☐ Remove "General Setting" title, but have title with no extra space
+    LED Layout:
+      ✔ Update html @done(26-12-24 11:34)
+      ✔ Update structure @done(26-12-24 11:34)
+      ✔ Update elements @done(26-12-24 11:34)
+      ☐ Fix: Keystone correction elements are removed after a keystone move
+      ☐ Have Tab Titles smaller font
     Sources:
       ✔ Update html @done(26-04-14 17:55)
       ✔ Update structure @done(26-04-14 17:55)
@@ -37,12 +46,15 @@ Todo:
       ✔ Update elements @done(26-04-14 18:14)
       ☐ Style array editor titel - reduce size
       ☐ Check, if Slider or Stepper are better from a usability perspective
+      ☐ Image Processing is missing its title
   Capturing Hardware:
     ✔ Update html @done(26-04-14 18:16)
     ☐ Update structure
     ☐ Update elements
     ☐ Update schema as required per capture device before creating editor, sunset dynamic selection lists
     ☐ Align Code per capture device
+    ☐ Hide "Signal detection" section at start, if disabled
+    ☐ Eplainations are show below the container and not next to it
   Network Services:
     ✔ Update html @done(26-04-14 18:16)
     ✔ Update structure @done(26-04-14 18:16)
@@ -59,12 +71,14 @@ Todo:
     ☐ Check, if source selection can be better done for mobile devices
     ☐ Check, if there are better ways arranging the source and effect selection for mobile devices, e.g. tabs for mapping type, color calibarion and video mode (maybe next to Color/effects)
     ☐ Fix Duration when increase and decrease to 0
+    ☐ Fix: Mapping type explaination seems to be wrong
+    ☐ FIx: Threshold validation errors do not show up in editor
   Effects Configurator:
-    ☐ Update html
-    ☐ Update structure
-    ☐ Update elements
-    ☐ Update Code
-    ☐ Use choices element to select effects
+    ✔ Update html @done(26-12-24 11:33)
+    ✔ Update structure @done(26-12-24 11:33)
+    ✔ Update elements @done(26-12-24 11:33)
+    ✔ Update Code @done(26-12-24 11:33)
+    ✔ Use choices element to select effects @done(26-12-24 11:33)
     ☐ Fix effect backend that it can handle hex colors instead of RGB-Array
   Support:
     ✔ Update html @done(26-04-14 18:25)
@@ -93,10 +107,10 @@ Todo:
       ✔ Update elements @done(26-04-14 18:30)
       ✔ Update Code @done(26-04-14 18:30)
     About Hyperion:
-      ☐ Update html
-      ☐ Update structure
-      ☐ Update elements
-      ☐ Update Code
+      ✔ Update html @done(26-12-24 11:34)
+      ✔ Update structure @done(26-12-24 11:34)
+      ✔ Update elements @done(26-12-24 11:34)
+      ✔ Update Code @done(26-12-24 11:34)
     Special pages:
       Login:
         ☐ Update html
@@ -122,18 +136,19 @@ Todo:
 UI:
   Navigation:
     Menue:
-      ☐ Update html
-      ☐ Update structure
-      ☐ Update elements
-      ☐ Update Code
+      ✔ Update html @done(26-12-24 11:34)
+      ✔ Update structure @done(26-12-24 11:34)
+      ✔ Update elements @done(26-12-24 11:34)
+      ✔ Update Code @done(26-12-24 11:34)
     NavBar:
-      ☐ Update html
-      ☐ Update structure
-      ☐ Update elements
-      ☐ Update Code
-      ☐ Move elements into menue under settings, e.g. language selection, settings-level selection, dark/light mode toggle
+      ✔ Update html @done(26-12-24 11:34)
+      ✔ Update structure @done(26-12-24 11:34)
+      ✔ Update elements @done(26-12-24 11:34)
+      ✔ Update Code @done(26-12-24 11:34)
+      ✔ Move elements into menue under settings, e.g. language selection, settings-level selection, dark/light mode toggle @done(26-12-24 11:34)
   Dark/Light Mode:
-    ☐ Use Bootstrap 5.3 built in dark/light mode support and remove custom code
+    ✔ Use Bootstrap 5.3 built in dark/light mode support @done(26-12-24 11:35)
+    ☐ Remove custom code
   
   Preview:
     ☐ Update html
@@ -146,17 +161,20 @@ UI:
     ☐ Update elements
     ☐ Update Code
     ☐ Check if there is a better way then using modals for the wizards, e.g. by using a separate page or a sidebar
+    ☐ Show instance the wizard works on in dialog title
   RGB Wizard:
     ☐ Update html
     ☐ Update structure
     ☐ Update elements
     ☐ Update Code
+    ☐ Show instance the wizard works on in dialog title
   LED Device Wizards:
     ☐ Update html
     ☐ Update structure
     ☐ Update elements
     ☐ Update Code
     ☐ Check if there is a better way then using modals for the wizards, e.g. by using a separate page or a sidebar
+    ☐ Show instance the wizard works on in dialog title
 
 General:
   Refactor Code:
@@ -164,6 +182,7 @@ General:
     ☐ Reduce single global variable and use modules instead
     ☐ Clean up code and remove unused functions and variables
     ☐ Clean up translations
+    ☐ Separate external libs and code from application code
     Configuration:
       ☐ Define full configuration model and retire legacy translation layer
   Bootstrap:
@@ -178,5 +197,7 @@ General:
   JSON-Editor:
     ☐ Reimplement configuration level support
     ☐ Standard integer elements does not show step arrows
+    ☐ Cards: Have empty title with small space
+    ☐ Sections: Have sectionion title with smaller font (see advanced setting in LED-Layout )
     ☐ Checkl, which bespoke modifications were done in json editor and if they can be replaced by standard features or if they need to be implemented as custom extensions
     ☐ Test, if can be replaced by [Jedison](https://github.com/germanbisurgi/jedison)
